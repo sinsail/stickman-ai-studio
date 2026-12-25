@@ -1,3 +1,4 @@
+import { moveFile } from '../core/platform';
 import fs from 'node:fs';
 import path from 'node:path';
 import { config } from '../core/config';
@@ -69,7 +70,7 @@ async function mix(p: Project, report: Report): Promise<string> {
   const m = await loudness(raw);
   if (Number.isFinite(m.i) && m.i > -60) await ffmpeg(['-i', raw, '-af', `loudnorm=I=-14:TP=-1.5:LRA=11:measured_I=${m.i}:measured_TP=${m.tp}:measured_LRA=${m.lra}:measured_thresh=${m.thresh}:offset=${m.offset}:linear=true`, '-ar', String(SR), done]);
   else fs.copyFileSync(raw, done);
-  fs.rmSync(raw); fs.renameSync(done, out);
+  fs.rmSync(raw); moveFile(done, out);
   return out;
 }
 export async function loudness(file: string) {

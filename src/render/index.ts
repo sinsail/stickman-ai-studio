@@ -1,4 +1,5 @@
 /** Assemble the video: one silent clip per scene (cached by content), joined without re-encoding, plus one mastered soundtrack. */
+import { moveFile } from '../core/platform';
 import fs from 'node:fs';
 import path from 'node:path';
 import { config } from '../core/config';
@@ -45,7 +46,7 @@ export async function renderVideo(p: Project, q: Quality, report: Report): Promi
   const list = projectDir(p.id, 'clips', `list-${q}.txt`), out = videoFile(p, q), tmp = out.replace('.mp4', '.tmp.mp4');
   fs.writeFileSync(list, files.map((f) => `file '${path.resolve(f).replace(/'/g, "'\\''")}'`).join('\n'));
   await ffmpeg(['-f', 'concat', '-safe', '0', '-i', list, '-i', audio, '-map', '0:v', '-map', '1:a', '-c:v', 'copy', '-c:a', 'aac', '-b:a', '192k', '-metadata', `title=${p.script.title}`, '-t', String(v.seconds), '-movflags', '+faststart', tmp]);
-  fs.renameSync(tmp, out);
+  moveFile(tmp, out);
   fs.writeFileSync(out.replace('.mp4', '.key'), contentKey(p, engine));
   tidy(p, engine);
   if (p.status !== 'approved' || q === 'final') p.status = q === 'final' ? 'rendered' : 'previewed';

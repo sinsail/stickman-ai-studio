@@ -1,13 +1,16 @@
 /** One function, two ways to reach Claude: the Anthropic API, or Claude Code in headless mode. */
 import { spawn, spawnSync } from 'node:child_process';
+import fs from 'node:fs';
 import os from 'node:os';
+import path from 'node:path';
 import Anthropic from '@anthropic-ai/sdk';
 import type { z } from 'zod';
 import { config, hasAnthropicKey } from '../core/config';
+import { findCommand, spawnArgs } from '../core/platform';
 
 export type Brain = 'anthropic' | 'claude-code' | 'offline';
 let cli: boolean | null = null;
-const hasCli = () => (cli ??= spawnSync(config.llm.claudeBin, ['--version'], { stdio: 'ignore' }).status === 0);
+const hasCli = () => { if (cli === null) { const [f, a, o] = spawnArgs(findCommand(config.llm.claudeBin), ['--version']); cli = spawnSync(f, a, { ...o, stdio: 'ignore' }).status === 0; } return cli; };
 export function brain(): Brain {
   const want = config.llm.provider;
   if (want === 'offline') return 'offline';
@@ -48,11 +51,15 @@ async function viaApi(a: Ask): Promise<string> {
 }
 function viaCli(a: Ask): Promise<string> {
   const tools = a.web ? 'WebSearch,WebFetch' : '';
-  const args = ['-p', '--output-format', 'json', '--system-prompt', a.system, '--tools', tools, '--strict-mcp-config', '--no-session-persistence', '--setting-sources', '', '--effort', a.effort ?? config.llm.effort];
+  // The instructions go in a file: they are longer than a Windows command line may be.
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'stickman-')), system = path.join(dir, 'system.txt');
+  fs.writeFileSync(system, a.system);
+  const args = ['-p', '--output-format', 'json', '--system-prompt-file', system, '--tools', tools, '--strict-mcp-config', '--no-session-persistence', '--setting-sources', '', '--effort', a.effort ?? config.llm.effort];
   if (a.web) args.push('--allowedTools', tools);
   if (process.env.STUDIO_MODEL) args.push('--model', process.env.STUDIO_MODEL);
-  return new Promise((res, rej) => {
-    const c = spawn(config.llm.claudeBin, args, { cwd: os.tmpdir(), stdio: ['pipe', 'pipe', 'pipe'] });
+  const [file, argv, opts] = spawnArgs(findCommand(config.llm.claudeBin), args);
+  return new Promise<string>((res, rej) => {
+    const c = spawn(file, argv, { ...opts, cwd: os.tmpdir(), stdio: ['pipe', 'pipe', 'pipe'] });
     let out = '', err = '';
     const timer = setTimeout(() => { c.kill(); rej(new Error('Claude Code took longer than 15 minutes.')); }, 15 * 60_000);
     c.stdout.on('data', (d) => (out += d)); c.stderr.on('data', (d) => (err += d)); c.on('error', rej);
@@ -61,7 +68,7 @@ function viaCli(a: Ask): Promise<string> {
       try { const j = JSON.parse(out); if (j.is_error) return rej(new Error(`Claude Code: ${j.result ?? j.subtype}`)); res(String(j.result)); } catch { rej(new Error(`Claude Code exited with ${code}: ${(err || out).slice(0, 400)}`)); }
     });
     c.stdin.end(a.prompt);
-  });
+  }).finally(() => fs.rmSync(dir, { recursive: true, force: true }));
 }
 export const ask = (a: Ask): Promise<string> => (brain() === 'anthropic' ? viaApi(a) : viaCli(a));
 

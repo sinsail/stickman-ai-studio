@@ -1,4 +1,5 @@
 /** Remotion wrapper: one cached bundle, one browser, per-scene clips keyed by content so unchanged scenes are never re-rendered. */
+import { moveFile } from '../core/platform';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -46,7 +47,7 @@ export async function renderClip(inputProps: Record<string, unknown>, output: st
   fs.mkdirSync(path.dirname(output), { recursive: true });
   const tmp = output.replace(/\.mp4$/, `.${process.pid}.tmp.mp4`);
   await renderMedia({ serveUrl, composition: comp, inputProps, codec: 'h264', outputLocation: tmp, muted: true, scale: o.scale, crf: o.crf, pixelFormat: 'yuv420p', x264Preset: o.scale < 1 ? 'veryfast' : 'fast', imageFormat: 'jpeg', jpegQuality: o.scale < 1 ? 80 : 92, concurrency: concurrency(), puppeteerInstance, browserExecutable, logLevel: 'error', overwrite: true, onProgress: ({ progress }) => o.onProgress?.(progress) });
-  fs.renameSync(tmp, output);
+  moveFile(tmp, output);
 }
 export async function renderFrame(id: string, inputProps: Record<string, unknown>, output: string, frame = 0, scale = 1) {
   const { serveUrl, comp, puppeteerInstance } = await composition(id, inputProps);

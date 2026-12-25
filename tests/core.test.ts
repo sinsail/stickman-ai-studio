@@ -100,3 +100,20 @@ test('ElevenLabs replies become word times (stubbed, not a live call)', async ()
   globalThis.fetch = (async (u: string, o: RequestInit) => { sent = { url: u, body: JSON.parse(String(o.body)) }; return new Response(JSON.stringify({ audio_base64: 'AAAA', alignment: { characters: chars, character_start_times_seconds: chars.map((_, i) => i / 10), character_end_times_seconds: chars.map((_, i) => (i + 1) / 10) } })); }) as typeof fetch;
   try { const r = await elevenSpeech('Hi there you', 'voice1', 'excited', 9, {}); assert.deepEqual(r.words?.map((w) => [w.w, w.s]), [['Hi', 0], ['there', 0.3], ['you', 0.9]]); assert.match(sent!.url, /text-to-speech\/voice1\/with-timestamps/); assert.equal((sent!.body.voice_settings as { speed: number }).speed, 1.2); } finally { globalThis.fetch = real; }
 });
+
+test('Claude Code is found on Windows, as an .exe or as npm\'s .cmd', async () => {
+  const { findCommand, spawnArgs } = await import('../src/core/platform');
+  const env = { Path: 'C:\\Windows;C:\\Users\\A B\\npm', USERPROFILE: 'C:\\Users\\A B' }, on = (...f: string[]) => (x: string) => f.includes(x);
+  const cmd = findCommand('claude', 'win32', env, on('C:\\Users\\A B\\npm\\claude.cmd'));
+  assert.deepEqual(cmd, { file: 'C:\\Users\\A B\\npm\\claude.cmd', shell: true });
+  assert.deepEqual(spawnArgs(cmd, ['--tools', '']).slice(0, 2), ['"C:\\Users\\A B\\npm\\claude.cmd"', ['"--tools"', '""']]);
+  assert.deepEqual(findCommand('claude', 'win32', env, on('C:\\Users\\A B\\npm\\claude.cmd', 'C:\\Users\\A B\\.local\\bin\\claude.exe')), { file: 'C:\\Users\\A B\\.local\\bin\\claude.exe', shell: false });
+  assert.deepEqual(findCommand('claude', 'linux'), { file: 'claude', shell: false });
+});
+test('model archives unpack with and without bzip2 support in tar', async () => {
+  const { unpack } = await import('../src/core/platform'), { execFileSync } = await import('node:child_process'), os = await import('node:os');
+  const d = fs.mkdtempSync(os.tmpdir() + '/unpack-'); fs.mkdirSync(d + '/in'); fs.writeFileSync(d + '/in/a.txt', 'hello'.repeat(9999));
+  execFileSync('tar', ['-cjf', 'x.tar.bz2', 'in'], { cwd: d });
+  for (const js of [false, true]) { const out = `${d}/${js}`; fs.mkdirSync(out); await unpack(d + '/x.tar.bz2', out, js); assert.equal(fs.readFileSync(out + '/in/a.txt', 'utf8').length, 49995); }
+  assert.ok(!fs.existsSync(d + '/x.tar.bz2.tar')); fs.rmSync(d, { recursive: true });
+});

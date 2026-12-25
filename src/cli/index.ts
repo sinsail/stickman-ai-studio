@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync, execFileSync } from 'node:child_process';
+import { unpack } from '../core/platform';
 import { parseArgs } from 'node:util';
 import c from 'picocolors';
 import { config } from '../core/config';
@@ -64,21 +65,22 @@ async function afterEdit(r: EditResult) {
   say(c.dim(`Saved as version ${r.version}. Go back with: npm run undo\n`));
   if (!o['no-render']) await finish(r.project, o.final ? 'final' : 'preview');
 }
-const setup = () => {
+const setup = async () => {
   fs.mkdirSync(config.models, { recursive: true });
   for (const k of Object.keys(MODELS) as (keyof typeof MODELS)[]) {
     if (hasModel(k)) { report({ stage: 'setup', level: 'done', message: `${MODELS[k].what} already installed` }); continue; }
     report({ stage: 'setup', message: `Downloading ${MODELS[k].what} (${MODELS[k].size})` });
     const f = path.join(config.models, `${k}.tar.bz2`);
     execFileSync('curl', ['-fL', '--retry', '3', '--progress-bar', '-o', f, MODELS[k].url], { stdio: ['ignore', 'ignore', 'inherit'] });
-    execFileSync('tar', ['-xjf', f, '-C', config.models]); fs.rmSync(f);
+    report({ stage: 'setup', message: 'Unpacking, this can take a few minutes' });
+    await unpack(f, config.models); fs.rmSync(f);
     report({ stage: 'setup', level: 'done', message: `${MODELS[k].what} installed` });
   }
 };
 const doctor = () => {
   const row = (ok: boolean | null, n: string, d: string) => say(`  ${ok ? c.green('ok  ') : ok === null ? c.dim('off ') : c.red('need')} ${n.padEnd(18)} ${d}`);
   const has = (b: string) => spawnSync(b, ['-version'], { stdio: 'ignore' }).status === 0, b = brain();
-  row(Number(process.versions.node.split('.')[0]) >= 20, 'Node', process.version); row(has('ffmpeg') && has('ffprobe'), 'FFmpeg', has('ffmpeg') ? 'found' : 'install ffmpeg from ffmpeg.org or your package manager');
+  row(Number(process.versions.node.split('.')[0]) >= 20, 'Node', process.version); row(has('ffmpeg') && has('ffprobe'), 'FFmpeg', has('ffmpeg') ? 'found' : process.platform === 'win32' ? 'winget install Gyan.FFmpeg, then open a new terminal' : 'install ffmpeg from ffmpeg.org or your package manager');
   row(b !== 'offline', 'Writing', { anthropic: `Claude API, ${config.llm.model}`, 'claude-code': 'Claude Code, headless', offline: 'none: set ANTHROPIC_API_KEY or install Claude Code' }[b]);
   row(Boolean(config.elevenlabs.key) || hasModel('kokoro'), 'Voice', config.elevenlabs.key ? 'ElevenLabs' : hasModel('kokoro') ? 'Kokoro, on this computer' : 'npm run setup, or set ELEVENLABS_API_KEY');
   row(hasModel('align'), 'Word timing', hasModel('align') ? 'speech model installed' : 'npm run setup'); row(hasModel('whisper') || null, 'Transcript check', hasModel('whisper') ? 'Whisper installed' : 'npm run setup');
@@ -138,7 +140,7 @@ async function main() {
     case 'restore': { const v = Number(rest[0] ?? o.id); if (!v) throw new Error('Which version? npm run restore -- 1'); writeScriptDoc(restore(currentProjectId(o.project), v)); return say(`Restored version ${v}.`); }
     case 'history': { const h = history(currentProjectId(o.project)); for (const e of h.entries) say(`${e.version === h.cursor ? c.green('●') : ' '} ${String(e.version).padStart(3)}  ${e.at.slice(0, 16).replace('T', ' ')}  ${e.note}`); return; }
     case 'projects': { const cur = listProjects().length ? currentProjectId() : ''; for (const p of listProjects()) say(`${p.id === cur ? c.green('●') : ' '} ${p.id.padEnd(50)} ${p.status.padEnd(10)} ${p.settings.format.padEnd(6)} ${p.scenes.length} scenes`); return; }
-    case 'setup': setup(); return doctor();
+    case 'setup': await setup(); return doctor();
     case 'doctor': return doctor();
     default: throw new Error(`Unknown command "${cmd}".\n\n${HELP}`);
   }

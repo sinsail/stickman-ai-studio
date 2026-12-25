@@ -1,4 +1,5 @@
 /** Project files, snapshots and undo. Every change is a new numbered snapshot; nothing is ever overwritten in history. */
+import { moveFile } from './platform';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -16,7 +17,7 @@ export const writeJson = (f: string, v: unknown) => {
   fs.mkdirSync(path.dirname(f), { recursive: true });
   const tmp = `${f}.${process.pid}.tmp`;
   fs.writeFileSync(tmp, JSON.stringify(v, null, 2));
-  fs.renameSync(tmp, f);
+  moveFile(tmp, f);
 };
 
 export function newId(title: string) {

@@ -10,6 +10,23 @@ npm run video -- --topic "Explain how ChatGPT actually works."
 
 You need Node 20 or newer and FFmpeg (`brew install ffmpeg`, `sudo apt install ffmpeg`, or [ffmpeg.org](https://ffmpeg.org) on Windows). `npm run setup` uses `curl` and `tar`.
 
+**On Windows**, open Command Prompt (not PowerShell, which can block `npm`), run these, then open a new Command Prompt:
+
+```bash
+winget install OpenJS.NodeJS.LTS
+```
+```bash
+winget install Git.Git
+```
+```bash
+winget install Gyan.FFmpeg
+```
+```bash
+winget install Anthropic.ClaudeCode
+```
+
+Windows support is written for but has only been tested on Linux so far. Then, on any computer, in the project folder:
+
 ```bash
 npm install
 ```

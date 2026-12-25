@@ -51,6 +51,7 @@
     "remotion": "4.0.551",
     "sherpa-onnx-node": "1.13.8",
     "tsx": "^4.23.16",
+    "unbzip2-stream": "^1.4.3",
     "undici": "^8.14.1",
     "unpdf": "^3.1.0",
     "zod": "^4.6.7"
