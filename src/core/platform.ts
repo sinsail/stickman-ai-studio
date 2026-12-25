@@ -15,15 +15,20 @@ export function moveFile(from: string, to: string) {
   }
 }
 
+const listDir = (d: string) => { try { return fs.readdirSync(d); } catch { return []; } };
 export interface Command { file: string; shell: boolean }
 /** Windows only starts .exe files by bare name, while npm installs Claude Code as claude.cmd, so look for both. */
-export function findCommand(name: string, platform = process.platform as string, env: NodeJS.ProcessEnv = process.env, exists: (f: string) => boolean = fs.existsSync): Command {
+export function findCommand(name: string, platform = process.platform as string, env: NodeJS.ProcessEnv = process.env, exists: (f: string) => boolean = fs.existsSync, list: (d: string) => string[] = listDir): Command {
   if (platform !== 'win32') return { file: name, shell: false };
   const w = path.win32, asCommand = (f: string): Command => ({ file: f, shell: /\.(cmd|bat)$/i.test(f) });
   if (/[\\/]/.test(name)) return asCommand(name);
   const dirs = (env.Path ?? env.PATH ?? '').split(';').map((d) => d.trim().replace(/^"|"$/g, '')).filter(Boolean);
   if (env.USERPROFILE) dirs.push(w.join(env.USERPROFILE, '.local', 'bin'));
-  if (env.LOCALAPPDATA) dirs.push(w.join(env.LOCALAPPDATA, 'Microsoft', 'WinGet', 'Links'));
+  if (env.LOCALAPPDATA) {
+    // Without permission to make links, winget leaves the program in its package folder and adds that to Path, which open windows do not see.
+    const winget = w.join(env.LOCALAPPDATA, 'Microsoft', 'WinGet'), packages = w.join(winget, 'Packages');
+    dirs.push(w.join(winget, 'Links'), ...list(packages).map((d) => w.join(packages, d)));
+  }
   if (env.APPDATA) dirs.push(w.join(env.APPDATA, 'npm'));
   for (const ext of w.extname(name) ? [''] : ['.exe', '.cmd']) for (const d of dirs) { const f = w.join(d, name + ext); if (exists(f)) return asCommand(f); }
   return { file: name, shell: false };

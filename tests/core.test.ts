@@ -108,6 +108,8 @@ test('Claude Code is found on Windows, as an .exe or as npm\'s .cmd', async () =
   assert.deepEqual(cmd, { file: 'C:\\Users\\A B\\npm\\claude.cmd', shell: true });
   assert.deepEqual(spawnArgs(cmd, ['--tools', '']).slice(0, 2), ['"C:\\Users\\A B\\npm\\claude.cmd"', ['"--tools"', '""']]);
   assert.deepEqual(findCommand('claude', 'win32', env, on('C:\\Users\\A B\\npm\\claude.cmd', 'C:\\Users\\A B\\.local\\bin\\claude.exe')), { file: 'C:\\Users\\A B\\.local\\bin\\claude.exe', shell: false });
+  const local = 'C:\\Users\\A B\\AppData\\Local', pkg = `${local}\\Microsoft\\WinGet\\Packages\\Anthropic.ClaudeCode_x`;
+  assert.deepEqual(findCommand('claude', 'win32', { ...env, LOCALAPPDATA: local }, on(`${pkg}\\claude.exe`), (d) => (d.endsWith('Packages') ? ['Other_y', 'Anthropic.ClaudeCode_x'] : [])), { file: `${pkg}\\claude.exe`, shell: false });
   assert.deepEqual(findCommand('claude', 'linux'), { file: 'claude', shell: false });
 });
 test('model archives unpack with and without bzip2 support in tar', async () => {
