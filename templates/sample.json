@@ -1,0 +1,2988 @@
+{
+ "createdAt": "2026-12-25T20:51:54.763Z",
+ "updatedAt": "2026-12-25T21:01:11.067Z",
+ "status": "draft",
+ "writer": "claude-code",
+ "input": {
+  "topic": "Explain how ChatGPT actually works.",
+  "sourceFiles": [],
+  "audience": "curious beginners",
+  "duration": 60,
+  "tone": "funny, warm, a little dramatic",
+  "complexity": "simple"
+ },
+ "settings": {
+  "format": "short",
+  "fps": 30,
+  "style": "classic",
+  "subtitles": {
+   "show": true,
+   "scale": 1
+  },
+  "tempo": 1,
+  "expressiveness": 1,
+  "backgroundDetail": "full",
+  "lineBoil": true,
+  "voice": {
+   "provider": "auto",
+   "narrator": "",
+   "speed": 1.03
+  },
+  "audio": {
+   "music": 0.5,
+   "sfx": 0.8,
+   "mood": "playful"
+  }
+ },
+ "research": {
+  "summary": "ChatGPT writes by repeatedly predicting what small chunk of text, called a token, should come next, then adding it and predicting again. It learned to do this by adjusting huge numbers of internal settings while training on large amounts of text, and human feedback then shaped it into a helpful assistant. Because it generates likely text rather than looking up guaranteed truths, it can sound confident and still be wrong. Research note: direct page opening failed, so facts marked 'web' were confirmed from search result extracts of the linked pages, not full page reads.",
+  "coreQuestion": "How can a machine that just predicts the next bit of text hold a conversation, and why does it sometimes make things up?",
+  "facts": [
+   {
+    "text": "ChatGPT builds a reply piece by piece, repeatedly working out what could come next given the text so far.",
+    "source": "https://writings.stephenwolfram.com/2023/02/what-is-chatgpt-doing-and-why-does-it-work/",
+    "confidence": "web"
+   },
+   {
+    "text": "The pieces are called tokens, and in English one token averages about 4 characters, so 100 tokens is roughly 75 words.",
+    "source": "https://help.openai.com/en/articles/4936856-what-are-tokens-and-how-to-count-them",
+    "confidence": "web"
+   },
+   {
+    "text": "At each step the model produces a ranked list of possible next pieces, each with a probability.",
+    "source": "https://writings.stephenwolfram.com/2023/02/what-is-chatgpt-doing-and-why-does-it-work/",
+    "confidence": "web"
+   },
+   {
+    "text": "A setting called temperature controls how often lower-ranked choices get picked.",
+    "source": "https://writings.stephenwolfram.com/2023/02/what-is-chatgpt-doing-and-why-does-it-work/",
+    "confidence": "web"
+   },
+   {
+    "text": "During training, the model's internal values, called parameters, are adjusted slightly to reflect patterns it finds in the data.",
+    "source": "https://help.openai.com/en/articles/7842364-how-chatgpt-and-our-foundation-models-are-developed",
+    "confidence": "web"
+   },
+   {
+    "text": "OpenAI says its training material includes publicly available internet content, data from third-party partners, and material from human trainers and researchers.",
+    "source": "https://help.openai.com/en/articles/7842364-how-chatgpt-and-our-foundation-models-are-developed",
+    "confidence": "web"
+   },
+   {
+    "text": "GPT stands for Generative Pre-trained Transformer.",
+    "source": "general knowledge",
+    "confidence": "general-knowledge"
+   },
+   {
+    "text": "The Transformer design was introduced in the paper 'Attention Is All You Need', first submitted to arXiv on 12 June 2017 by eight authors.",
+    "source": "https://arxiv.org/abs/1706.03762",
+    "confidence": "web"
+   },
+   {
+    "text": "A Transformer uses a mechanism called attention, which lets the model weigh how strongly different pieces of the text relate to one another.",
+    "source": "general knowledge",
+    "confidence": "general-knowledge"
+   },
+   {
+    "text": "In a 2022 OpenAI study, people preferred answers from a 1.3-billion-parameter model fine-tuned with human feedback over answers from the 175-billion-parameter GPT-3.",
+    "source": "https://arxiv.org/abs/2203.02155",
+    "confidence": "web"
+   },
+   {
+    "text": "In a September 2025 post, OpenAI argued that models make things up because standard training and evaluation reward guessing over admitting uncertainty.",
+    "source": "https://openai.com/index/why-language-models-hallucinate/",
+    "confidence": "web"
+   },
+   {
+    "text": "OpenAI announced in February 2026 that ChatGPT had about 900 million weekly active users.",
+    "source": "https://techcrunch.com/2026/02/27/chatgpt-reaches-900m-weekly-active-users",
+    "confidence": "web"
+   }
+  ],
+  "misconceptions": [
+   "It looks up every answer in a database or searches the web each time. By default it generates text from learned patterns, though it can also use tools such as web search when they are available.",
+   "It stores a copy of the internet. OpenAI says its models do not keep copies of training data; they keep adjusted parameters. Models can still sometimes reproduce memorized passages, so avoid saying it never repeats text.",
+   "It always picks the single most likely word. It often samples from several likely options, which is one reason the same question can get different answers.",
+   "A confident tone means a correct answer. Fluent wording and factual accuracy are separate things.",
+   "It is just phone autocomplete. The basic task is similar, but the scale, the use of context and the human-feedback training make it far more capable.",
+   "It permanently learns from your chat as you type. The model's parameters do not normally update during a conversation; it uses the chat text as context, and any memory feature or later training is a separate process."
+  ],
+  "analogies": [
+   "Supercharged autocomplete: like a phone suggesting the next word, but taking far more context into account. Limit: the comparison undersells what the model learns in order to predict well.",
+   "A weighted die: at each step, likely pieces get more faces on the die, then it is rolled. Limit: the die is rebuilt after every piece because the text has changed.",
+   "A mixing desk with billions of knobs: training nudges the knobs a little at a time until the output improves. Limit: no person sets the knobs by hand.",
+   "A student who studied many books and then closed them: they answer from what they absorbed, not by rereading the page. Limit: the model does not learn or understand exactly as a person does.",
+   "A multiple-choice test with no penalty for wrong answers: guessing scores better than leaving a blank, so guessing becomes the habit."
+  ],
+  "surprising": [
+   "Always choosing the top-ranked next word tends to make writing dull and repetitive; a little randomness makes it more interesting.",
+   "A model with over 100 times fewer parameters beat the giant GPT-3 in human preference tests after training on human feedback.",
+   "If a model guesses a stranger's birthday, it has a 1-in-365 chance of scoring a point, while saying 'I don't know' scores zero, so ordinary tests favor the guess.",
+   "Next-piece prediction does not rule out planning: Anthropic researchers found that their model Claude, a different chatbot from ChatGPT, had the rhyme 'rabbit' active internally before writing the rest of the line.",
+   "There is not nearly enough English text in existence to get the needed word probabilities by simple counting, so a neural network has to estimate them.",
+   "The title 'Attention Is All You Need' is a nod to the Beatles song 'All You Need Is Love', according to Wikipedia."
+  ],
+  "sources": [
+   {
+    "title": "What Is ChatGPT Doing … and Why Does It Work? (Stephen Wolfram)",
+    "url": "https://writings.stephenwolfram.com/2023/02/what-is-chatgpt-doing-and-why-does-it-work/"
+   },
+   {
+    "title": "How ChatGPT and our foundation models are developed (OpenAI)",
+    "url": "https://help.openai.com/en/articles/7842364-how-chatgpt-and-our-foundation-models-are-developed"
+   },
+   {
+    "title": "What are tokens and how to count them? (OpenAI)",
+    "url": "https://help.openai.com/en/articles/4936856-what-are-tokens-and-how-to-count-them"
+   },
+   {
+    "title": "Attention Is All You Need (arXiv)",
+    "url": "https://arxiv.org/abs/1706.03762"
+   },
+   {
+    "title": "Attention Is All You Need (Wikipedia)",
+    "url": "https://en.Wikipedia.com/wiki/Attention_Is_All_You_Need"
+   },
+   {
+    "title": "Training language models to follow instructions with human feedback (arXiv)",
+    "url": "https://arxiv.org/abs/2203.02155"
+   },
+   {
+    "title": "Why language models hallucinate (OpenAI)",
+    "url": "https://openai.com/index/why-language-models-hallucinate/"
+   },
+   {
+    "title": "Tracing the thoughts of a large language model (Anthropic)",
+    "url": "https://anthropic.com/research/tracing-thoughts-language-model"
+   },
+   {
+    "title": "ChatGPT reaches 900M weekly active users (TechCrunch)",
+    "url": "https://techcrunch.com/2026/02/27/chatgpt-reaches-900m-weekly-active-users"
+   }
+  ]
+ },
+ "script": {
+  "title": "Why ChatGPT Sounds So Sure When It's Wrong",
+  "altTitles": [
+   "ChatGPT Is Playing a Guessing Game With You",
+   "The Loaded Die Inside ChatGPT"
+  ],
+  "bigIdea": "ChatGPT writes by guessing the next bit of text over and over, so it's great at sounding right, which isn't the same as being right.",
+  "hooks": [
+   {
+    "style": "startling true claim",
+    "text": "ChatGPT can be completely wrong in the same calm voice it uses when it's right.",
+    "visual": "Bit calmly points at a sunny sky and a tick appears. In the identical pose, he points at a fish labelled 'DOG'. The fish looks at the camera."
+   },
+   {
+    "style": "scene already in trouble",
+    "text": "Stix just trusted a robot with his grandma's birthday. The robot guessed.",
+    "visual": "Stix proudly carries a huge cake through a door and freezes. Nana sits alone under a sagging 'TODAY' banner, arms folded."
+   },
+   {
+    "style": "uncomfortable what if",
+    "text": "What if the smartest voice on your phone is rolling dice?",
+    "visual": "Stix leans in to his glowing phone. The screen swings open like a door, and Bit is inside, caught mid-roll with a giant die."
+   }
+  ],
+  "chosenHook": 0,
+  "musicMood": "playful",
+  "musicNotes": "Bouncy plucked strings and light percussion at a quick tempo. Cut to silence for Nana's 'It's today.' Add a dice rattle as a recurring rhythm, drop to a single soft note on 'Sometimes, it's March ninth', then finish with a warm button.",
+  "description": "How does ChatGPT actually work? It guesses the next bit of text, adds it, and guesses again, which is why it can chat beautifully and still get your grandma's birthday wrong. It can also use tools like web search when they're available, but the guessing game is what's underneath.",
+  "tags": [
+   "how ChatGPT works",
+   "ChatGPT explained",
+   "AI explained",
+   "AI for beginners",
+   "why AI makes things up",
+   "AI hallucinations",
+   "artificial intelligence",
+   "stickman animation",
+   "explainer",
+   "shorts"
+  ]
+ },
+ "scenes": [
+  {
+   "id": "s01",
+   "purpose": "hook",
+   "visual": "Bit serenely points at the sun and earns a tick, then points just as serenely at a fish labelled DOG, and the fish slowly turns to stare at us.",
+   "lines": [
+    {
+     "speaker": "narrator",
+     "text": "ChatGPT can be completely wrong in the same calm voice it uses when it's right.",
+     "emotion": "dramatic",
+     "pause": 0.2
+    }
+   ],
+   "background": {
+    "type": "park"
+   },
+   "characters": [
+    {
+     "id": "bit",
+     "cast": "bit",
+     "x": 25,
+     "scale": 1,
+     "facing": "right",
+     "enter": "none",
+     "enterAt": "start",
+     "expression": "happy"
+    }
+   ],
+   "props": [
+    {
+     "id": "sun",
+     "type": "sun",
+     "x": 72,
+     "y": 60,
+     "size": "medium",
+     "count": 1,
+     "layout": "pile",
+     "enterStyle": "pop",
+     "layer": "back"
+    },
+    {
+     "id": "dogsign",
+     "type": "sign",
+     "x": 72,
+     "y": 0,
+     "size": "medium",
+     "label": "DOG",
+     "count": 1,
+     "layout": "pile",
+     "enter": "completely",
+     "enterStyle": "rise",
+     "layer": "back"
+    },
+    {
+     "id": "fish",
+     "type": "fish",
+     "x": 72,
+     "y": 27,
+     "size": "medium",
+     "color": "orange",
+     "count": 1,
+     "layout": "pile",
+     "enter": "completely +0.25",
+     "enterStyle": "drop",
+     "layer": "back"
+    },
+    {
+     "id": "fishstare",
+     "type": "custom",
+     "x": 72,
+     "y": 26,
+     "size": "medium",
+     "count": 1,
+     "layout": "pile",
+     "enter": "uses",
+     "enterStyle": "fade",
+     "layer": "back",
+     "shapes": [
+      {
+       "kind": "path",
+       "d": "M -26 -45 L -46 -60 L -44 -32 Z",
+       "fill": "orange",
+       "stroke": "ink",
+       "strokeWidth": 3
+      },
+      {
+       "kind": "path",
+       "d": "M 26 -45 L 46 -60 L 44 -32 Z",
+       "fill": "orange",
+       "stroke": "ink",
+       "strokeWidth": 3
+      },
+      {
+       "kind": "path",
+       "d": "M -10 -78 L 0 -97 L 10 -78 Z",
+       "fill": "orange",
+       "stroke": "ink",
+       "strokeWidth": 3
+      },
+      {
+       "kind": "ellipse",
+       "cx": 0,
+       "cy": -45,
+       "rx": 29,
+       "ry": 37,
+       "fill": "orange",
+       "stroke": "ink",
+       "strokeWidth": 3
+      },
+      {
+       "kind": "circle",
+       "cx": -13,
+       "cy": -56,
+       "r": 11,
+       "fill": "white",
+       "stroke": "ink",
+       "strokeWidth": 3
+      },
+      {
+       "kind": "circle",
+       "cx": 13,
+       "cy": -56,
+       "r": 11,
+       "fill": "white",
+       "stroke": "ink",
+       "strokeWidth": 3
+      },
+      {
+       "kind": "circle",
+       "cx": -13,
+       "cy": -56,
+       "r": 4,
+       "fill": "ink"
+      },
+      {
+       "kind": "circle",
+       "cx": 13,
+       "cy": -56,
+       "r": 4,
+       "fill": "ink"
+      },
+      {
+       "kind": "line",
+       "x1": -9,
+       "y1": -29,
+       "x2": 9,
+       "y2": -29,
+       "stroke": "ink",
+       "strokeWidth": 4
+      }
+     ]
+    }
+   ],
+   "diagrams": [],
+   "texts": [],
+   "timeline": [
+    {
+     "at": "start",
+     "target": "bit",
+     "do": "point",
+     "to": "sun"
+    },
+    {
+     "at": "start",
+     "target": "sun",
+     "do": "glow",
+     "color": "yellow"
+    },
+    {
+     "at": "ChatGPT +0.3",
+     "target": "sun",
+     "do": "check"
+    },
+    {
+     "at": "completely +0.35",
+     "target": "bit",
+     "do": "point",
+     "to": "fish"
+    },
+    {
+     "at": "wrong",
+     "target": "dogsign",
+     "do": "cross"
+    },
+    {
+     "at": "wrong +0.1",
+     "target": "dogsign",
+     "do": "shake",
+     "dur": 0.4
+    },
+    {
+     "at": "same calm",
+     "target": "camera",
+     "do": "zoom",
+     "to": "bit",
+     "amount": 1.6,
+     "dur": 0.5
+    },
+    {
+     "at": "calm voice",
+     "target": "bit",
+     "do": "express",
+     "expression": "happy"
+    },
+    {
+     "at": "voice",
+     "target": "bit",
+     "do": "emote",
+     "text": "sparkle"
+    },
+    {
+     "at": "it uses",
+     "target": "camera",
+     "do": "reset",
+     "dur": 0.4
+    },
+    {
+     "at": "uses",
+     "target": "fish",
+     "do": "hide"
+    },
+    {
+     "at": "when",
+     "target": "bit",
+     "do": "nod"
+    },
+    {
+     "at": "right",
+     "target": "camera",
+     "do": "punch",
+     "to": "fishstare",
+     "amount": 2
+    }
+   ],
+   "sfx": [
+    {
+     "at": "ChatGPT +0.3",
+     "sound": "ding",
+     "volume": 1
+    },
+    {
+     "at": "right +0.2",
+     "sound": "squeak",
+     "volume": 1
+    }
+   ],
+   "transition": "wipe",
+   "hold": 0.7,
+   "claims": [
+    {
+     "text": "ChatGPT can sound confident and still be wrong, because fluent wording and accuracy are separate things.",
+     "kind": "verified",
+     "source": "https://openai.com/index/why-language-models-hallucinate/"
+    }
+   ]
+  },
+  {
+   "id": "s02",
+   "purpose": "setup",
+   "visual": "A sweating Stix gets a serene wrong answer from Bit and relaxes, until the camera whips over to Nana in a party hat with her blower going limp.",
+   "lines": [
+    {
+     "speaker": "narrator",
+     "text": "Stix forgot Nana's birthday. So he asks the robot.",
+     "emotion": "playful",
+     "pause": 0
+    },
+    {
+     "speaker": "bit",
+     "text": "It's March ninth.",
+     "emotion": "neutral",
+     "pause": 0.3
+    },
+    {
+     "speaker": "nana",
+     "text": "It's today.",
+     "emotion": "sarcastic",
+     "pause": 0.5
+    }
+   ],
+   "background": {
+    "type": "room"
+   },
+   "characters": [
+    {
+     "id": "bit",
+     "cast": "bit",
+     "x": 19,
+     "scale": 1,
+     "facing": "right",
+     "enter": "none",
+     "enterAt": "start",
+     "expression": "neutral"
+    },
+    {
+     "id": "stix",
+     "cast": "stix",
+     "x": 48,
+     "scale": 1,
+     "facing": "left",
+     "enter": "none",
+     "enterAt": "start",
+     "expression": "scared"
+    },
+    {
+     "id": "nana",
+     "cast": "nana",
+     "x": 83,
+     "scale": 1,
+     "facing": "left",
+     "enter": "none",
+     "enterAt": "start",
+     "expression": "bored",
+     "costume": "party"
+    }
+   ],
+   "props": [
+    {
+     "id": "cal",
+     "type": "calendar",
+     "x": 33,
+     "y": 56,
+     "size": "medium",
+     "label": "???",
+     "count": 1,
+     "layout": "pile",
+     "enter": "birthday",
+     "enterStyle": "drop",
+     "layer": "back"
+    },
+    {
+     "id": "blower",
+     "type": "custom",
+     "x": 69,
+     "y": 32,
+     "size": "small",
+     "count": 1,
+     "layout": "pile",
+     "enterStyle": "pop",
+     "layer": "front",
+     "shapes": [
+      {
+       "kind": "rect",
+       "x": -42,
+       "y": -32,
+       "w": 68,
+       "h": 14,
+       "fill": "pink",
+       "stroke": "ink",
+       "strokeWidth": 3
+      },
+      {
+       "kind": "line",
+       "x1": -22,
+       "y1": -32,
+       "x2": -22,
+       "y2": -18,
+       "stroke": "yellow",
+       "strokeWidth": 6
+      },
+      {
+       "kind": "line",
+       "x1": -2,
+       "y1": -32,
+       "x2": -2,
+       "y2": -18,
+       "stroke": "yellow",
+       "strokeWidth": 6
+      },
+      {
+       "kind": "circle",
+       "cx": -42,
+       "cy": -25,
+       "r": 8,
+       "fill": "yellow",
+       "stroke": "ink",
+       "strokeWidth": 3
+      },
+      {
+       "kind": "path",
+       "d": "M 26 -34 L 48 -29 L 48 -21 L 26 -16 Z",
+       "fill": "teal",
+       "stroke": "ink",
+       "strokeWidth": 3
+      }
+     ]
+    }
+   ],
+   "diagrams": [],
+   "texts": [],
+   "timeline": [
+    {
+     "at": "start",
+     "target": "camera",
+     "do": "zoom",
+     "to": "stix",
+     "amount": 2.2
+    },
+    {
+     "at": "start",
+     "target": "stix",
+     "do": "panic"
+    },
+    {
+     "at": "forgot",
+     "target": "stix",
+     "do": "emote",
+     "text": "sweat"
+    },
+    {
+     "at": "birthday",
+     "target": "camera",
+     "do": "zoom",
+     "to": 32,
+     "amount": 1.5,
+     "dur": 0.4
+    },
+    {
+     "at": "birthday +0.3",
+     "target": "stix",
+     "do": "shock",
+     "to": "cal"
+    },
+    {
+     "at": "he asks",
+     "target": "stix",
+     "do": "face",
+     "to": "bit"
+    },
+    {
+     "at": "asks",
+     "target": "stix",
+     "do": "talk"
+    },
+    {
+     "at": "robot",
+     "target": "bit",
+     "do": "think"
+    },
+    {
+     "at": "March ninth",
+     "target": "cal",
+     "do": "label",
+     "text": "MAR 9"
+    },
+    {
+     "at": "March ninth +0.15",
+     "target": "cal",
+     "do": "check"
+    },
+    {
+     "at": "ninth",
+     "target": "bit",
+     "do": "nod"
+    },
+    {
+     "at": "ninth +0.1",
+     "target": "bit",
+     "do": "emote",
+     "text": "sparkle"
+    },
+    {
+     "at": "ninth +0.3",
+     "target": "stix",
+     "do": "express",
+     "expression": "happy"
+    },
+    {
+     "at": "It's today",
+     "target": "camera",
+     "do": "pan",
+     "to": "nana",
+     "dur": 0.25
+    },
+    {
+     "at": "today",
+     "target": "blower",
+     "do": "shrink",
+     "amount": 0.4,
+     "dur": 0.8
+    },
+    {
+     "at": "today +0.5",
+     "target": "camera",
+     "do": "reset",
+     "dur": 0.3
+    },
+    {
+     "at": "today +0.6",
+     "target": "stix",
+     "do": "face",
+     "to": "nana"
+    },
+    {
+     "at": "today +0.7",
+     "target": "stix",
+     "do": "shock",
+     "to": "nana"
+    },
+    {
+     "at": "today +0.8",
+     "target": "cal",
+     "do": "cross"
+    },
+    {
+     "at": "today +0.9",
+     "target": "blower",
+     "do": "drop"
+    }
+   ],
+   "sfx": [
+    {
+     "at": "It's today",
+     "sound": "whoosh",
+     "volume": 1
+    },
+    {
+     "at": "today +0.2",
+     "sound": "slide_down",
+     "volume": 1
+    }
+   ],
+   "transition": "whip",
+   "hold": 0.7,
+   "claims": [
+    {
+     "text": "A chatbot can state a wrong birthday with confidence.",
+     "kind": "verified",
+     "source": "https://openai.com/index/why-language-models-hallucinate/"
+    }
+   ]
+  },
+  {
+   "id": "s03",
+   "purpose": "curiosity",
+   "visual": "Stix heaves open a file drawer in a giant Bit's chest, finds only a moth, then hears something rattle deeper inside and tumbles toward the dark.",
+   "lines": [
+    {
+     "speaker": "narrator",
+     "text": "The robot didn't lie. It didn't look it up, either. It did something much weirder.",
+     "emotion": "curious",
+     "pause": 0.2
+    }
+   ],
+   "background": {
+    "type": "mind"
+   },
+   "characters": [
+    {
+     "id": "stix",
+     "cast": "stix",
+     "x": 20,
+     "scale": 1,
+     "facing": "right",
+     "enter": "none",
+     "enterAt": "start",
+     "expression": "skeptical"
+    },
+    {
+     "id": "bit",
+     "cast": "bit",
+     "x": 68,
+     "scale": 1.5,
+     "facing": "left",
+     "enter": "none",
+     "enterAt": "start",
+     "expression": "neutral"
+    }
+   ],
+   "props": [
+    {
+     "id": "drawer",
+     "type": "custom",
+     "x": 68,
+     "y": 19,
+     "size": "medium",
+     "count": 1,
+     "layout": "pile",
+     "enterStyle": "pop",
+     "layer": "front",
+     "shapes": [
+      {
+       "kind": "rect",
+       "x": -42,
+       "y": -72,
+       "w": 84,
+       "h": 64,
+       "fill": "gray",
+       "stroke": "ink",
+       "strokeWidth": 4
+      },
+      {
+       "kind": "rect",
+       "x": -24,
+       "y": -62,
+       "w": 48,
+       "h": 18,
+       "fill": "paper",
+       "stroke": "ink",
+       "strokeWidth": 3
+      },
+      {
+       "kind": "text",
+       "x": 0,
+       "y": -48,
+       "text": "FILES",
+       "size": 13,
+       "fill": "ink"
+      },
+      {
+       "kind": "rect",
+       "x": -16,
+       "y": -32,
+       "w": 32,
+       "h": 9,
+       "fill": "ink"
+      }
+     ]
+    },
+    {
+     "id": "hole",
+     "type": "custom",
+     "x": 68,
+     "y": 19,
+     "size": "medium",
+     "count": 1,
+     "layout": "pile",
+     "enter": "look it up",
+     "enterStyle": "pop",
+     "layer": "front",
+     "shapes": [
+      {
+       "kind": "rect",
+       "x": -42,
+       "y": -72,
+       "w": 84,
+       "h": 64,
+       "fill": "ink",
+       "stroke": "gray",
+       "strokeWidth": 5
+      },
+      {
+       "kind": "path",
+       "d": "M -42 -8 L 42 -8 L 49 6 L -49 6 Z",
+       "fill": "gray",
+       "stroke": "ink",
+       "strokeWidth": 4
+      },
+      {
+       "kind": "rect",
+       "x": -14,
+       "y": -4,
+       "w": 28,
+       "h": 6,
+       "fill": "ink"
+      }
+     ]
+    },
+    {
+     "id": "moth",
+     "type": "custom",
+     "x": 68,
+     "y": 28,
+     "size": "tiny",
+     "count": 1,
+     "layout": "pile",
+     "enter": "either",
+     "enterStyle": "pop",
+     "layer": "front",
+     "shapes": [
+      {
+       "kind": "path",
+       "d": "M 0 -45 L -44 -78 L -36 -28 Z",
+       "fill": "paper",
+       "stroke": "ink",
+       "strokeWidth": 4
+      },
+      {
+       "kind": "path",
+       "d": "M 0 -45 L 44 -78 L 36 -28 Z",
+       "fill": "paper",
+       "stroke": "ink",
+       "strokeWidth": 4
+      },
+      {
+       "kind": "ellipse",
+       "cx": 0,
+       "cy": -45,
+       "rx": 7,
+       "ry": 22,
+       "fill": "gray",
+       "stroke": "ink",
+       "strokeWidth": 4
+      },
+      {
+       "kind": "line",
+       "x1": -3,
+       "y1": -66,
+       "x2": -14,
+       "y2": -86,
+       "stroke": "ink",
+       "strokeWidth": 4
+      },
+      {
+       "kind": "line",
+       "x1": 3,
+       "y1": -66,
+       "x2": 14,
+       "y2": -86,
+       "stroke": "ink",
+       "strokeWidth": 4
+      }
+     ]
+    }
+   ],
+   "diagrams": [],
+   "texts": [],
+   "timeline": [
+    {
+     "at": "start",
+     "target": "stix",
+     "do": "point",
+     "to": "bit"
+    },
+    {
+     "at": "start",
+     "target": "bit",
+     "do": "idle"
+    },
+    {
+     "at": "didn't lie",
+     "target": "bit",
+     "do": "shakehead"
+    },
+    {
+     "at": "lie",
+     "target": "stix",
+     "do": "walk",
+     "to": 37
+    },
+    {
+     "at": "It didn't look",
+     "target": "stix",
+     "do": "pull"
+    },
+    {
+     "at": "It didn't look +0.1",
+     "target": "drawer",
+     "do": "shake",
+     "dur": 0.4
+    },
+    {
+     "at": "look it up",
+     "target": "drawer",
+     "do": "hide"
+    },
+    {
+     "at": "look it up +0.2",
+     "target": "stix",
+     "do": "surprised",
+     "to": "hole"
+    },
+    {
+     "at": "either",
+     "target": "camera",
+     "do": "zoom",
+     "to": "hole",
+     "amount": 1.5,
+     "dur": 0.4
+    },
+    {
+     "at": "either +0.3",
+     "target": "moth",
+     "do": "move",
+     "to": 30,
+     "y": 68,
+     "style": "arc",
+     "dur": 1.2
+    },
+    {
+     "at": "It did something",
+     "target": "stix",
+     "do": "look",
+     "to": "moth"
+    },
+    {
+     "at": "something",
+     "target": "hole",
+     "do": "shake",
+     "dur": 0.6
+    },
+    {
+     "at": "something +0.1",
+     "target": "camera",
+     "do": "shake",
+     "dur": 0.4
+    },
+    {
+     "at": "something +0.3",
+     "target": "bit",
+     "do": "look",
+     "to": "down"
+    },
+    {
+     "at": "much",
+     "target": "stix",
+     "do": "sneak",
+     "to": 48
+    },
+    {
+     "at": "weirder",
+     "target": "stix",
+     "do": "fall"
+    },
+    {
+     "at": "weirder +0.3",
+     "target": "camera",
+     "do": "zoom",
+     "to": "hole",
+     "amount": 2.4,
+     "dur": 0.6
+    }
+   ],
+   "sfx": [
+    {
+     "at": "something",
+     "sound": "thud",
+     "volume": 1
+    },
+    {
+     "at": "weirder +0.2",
+     "sound": "slide_down",
+     "volume": 1
+    }
+   ],
+   "transition": "iris",
+   "hold": 0.7,
+   "claims": [
+    {
+     "text": "By default, ChatGPT generates text from learned patterns rather than looking up each answer, though it can use tools such as web search when available.",
+     "kind": "general-knowledge",
+     "source": "Research notes, misconceptions"
+    }
+   ]
+  },
+  {
+   "id": "s04",
+   "purpose": "explanation",
+   "visual": "Stix lands on a conveyor belt inside the robot, where a tiny Bit slams down guessed word tiles that shove Stix along and right out of frame.",
+   "lines": [
+    {
+     "speaker": "narrator",
+     "text": "It plays one game: guess the next bit of text. Add it. Then guess again.",
+     "emotion": "excited",
+     "pause": 0
+    }
+   ],
+   "background": {
+    "type": "factory"
+   },
+   "characters": [
+    {
+     "id": "bit",
+     "cast": "bit",
+     "x": 16,
+     "scale": 0.7,
+     "facing": "right",
+     "enter": "none",
+     "enterAt": "start",
+     "expression": "determined"
+    },
+    {
+     "id": "stix",
+     "cast": "stix",
+     "x": 57,
+     "scale": 1,
+     "facing": "left",
+     "enter": "drop",
+     "enterAt": "start",
+     "expression": "dizzy"
+    }
+   ],
+   "props": [
+    {
+     "id": "beltl",
+     "type": "custom",
+     "x": 32.84,
+     "y": 0,
+     "size": "huge",
+     "count": 1,
+     "layout": "pile",
+     "enterStyle": "pop",
+     "layer": "back",
+     "shapes": [
+      {
+       "kind": "rect",
+       "x": -50,
+       "y": -9,
+       "w": 100,
+       "h": 9,
+       "fill": "gray",
+       "stroke": "ink",
+       "strokeWidth": 1.5
+      },
+      {
+       "kind": "circle",
+       "cx": -36,
+       "cy": -4.5,
+       "r": 3,
+       "fill": "ink"
+      },
+      {
+       "kind": "circle",
+       "cx": -12,
+       "cy": -4.5,
+       "r": 3,
+       "fill": "ink"
+      },
+      {
+       "kind": "circle",
+       "cx": 12,
+       "cy": -4.5,
+       "r": 3,
+       "fill": "ink"
+      },
+      {
+       "kind": "circle",
+       "cx": 36,
+       "cy": -4.5,
+       "r": 3,
+       "fill": "ink"
+      }
+     ]
+    },
+    {
+     "id": "beltr",
+     "type": "custom",
+     "x": 81.16,
+     "y": 0,
+     "size": "huge",
+     "count": 1,
+     "layout": "pile",
+     "enterStyle": "pop",
+     "layer": "back",
+     "shapes": [
+      {
+       "kind": "rect",
+       "x": -50,
+       "y": -9,
+       "w": 100,
+       "h": 9,
+       "fill": "gray",
+       "stroke": "ink",
+       "strokeWidth": 1.5
+      },
+      {
+       "kind": "circle",
+       "cx": -36,
+       "cy": -4.5,
+       "r": 3,
+       "fill": "ink"
+      },
+      {
+       "kind": "circle",
+       "cx": -12,
+       "cy": -4.5,
+       "r": 3,
+       "fill": "ink"
+      },
+      {
+       "kind": "circle",
+       "cx": 12,
+       "cy": -4.5,
+       "r": 3,
+       "fill": "ink"
+      },
+      {
+       "kind": "circle",
+       "cx": 36,
+       "cy": -4.5,
+       "r": 3,
+       "fill": "ink"
+      }
+     ]
+    },
+    {
+     "id": "w1",
+     "type": "token",
+     "x": 32.56,
+     "y": 5,
+     "size": "medium",
+     "color": "blue",
+     "label": "Happy",
+     "count": 1,
+     "layout": "pile",
+     "enter": "one game",
+     "enterStyle": "drop",
+     "layer": "back"
+    },
+    {
+     "id": "w2",
+     "type": "token",
+     "x": 54,
+     "y": 56,
+     "size": "medium",
+     "color": "yellow",
+     "label": "???",
+     "count": 1,
+     "layout": "pile",
+     "enter": "guess the next",
+     "enterStyle": "pop",
+     "layer": "back"
+    },
+    {
+     "id": "w3",
+     "type": "token",
+     "x": 76,
+     "y": 56,
+     "size": "medium",
+     "color": "yellow",
+     "label": "???",
+     "count": 1,
+     "layout": "pile",
+     "enter": "Then guess",
+     "enterStyle": "pop",
+     "layer": "back"
+    }
+   ],
+   "diagrams": [],
+   "texts": [],
+   "timeline": [
+    {
+     "at": "start",
+     "target": "bit",
+     "do": "type"
+    },
+    {
+     "at": "one game",
+     "target": "bit",
+     "do": "stomp"
+    },
+    {
+     "at": "one game +0.25",
+     "target": "stix",
+     "do": "surprised",
+     "to": "w1"
+    },
+    {
+     "at": "guess the next",
+     "target": "bit",
+     "do": "think"
+    },
+    {
+     "at": "guess the next +0.15",
+     "target": "w2",
+     "do": "wobble"
+    },
+    {
+     "at": "next bit",
+     "target": "stix",
+     "do": "look",
+     "to": "w2"
+    },
+    {
+     "at": "text",
+     "target": "w2",
+     "do": "label",
+     "text": "birthday"
+    },
+    {
+     "at": "Add it",
+     "target": "bit",
+     "do": "throw"
+    },
+    {
+     "at": "Add it +0.05",
+     "target": "stix",
+     "do": "run",
+     "to": 81
+    },
+    {
+     "at": "Add it +0.1",
+     "target": "w2",
+     "do": "move",
+     "to": 54,
+     "y": 5,
+     "dur": 0.25
+    },
+    {
+     "at": "Add it +0.35",
+     "target": "camera",
+     "do": "shake",
+     "dur": 0.25
+    },
+    {
+     "at": "Then guess +0.1",
+     "target": "w3",
+     "do": "wobble"
+    },
+    {
+     "at": "Then guess +0.2",
+     "target": "stix",
+     "do": "panic"
+    },
+    {
+     "at": "again",
+     "target": "w3",
+     "do": "label",
+     "text": "to"
+    },
+    {
+     "at": "again +0.1",
+     "target": "stix",
+     "do": "exit",
+     "to": "right"
+    },
+    {
+     "at": "again +0.25",
+     "target": "w3",
+     "do": "move",
+     "to": 76,
+     "y": 5,
+     "dur": 0.25
+    },
+    {
+     "at": "again +0.5",
+     "target": "camera",
+     "do": "shake",
+     "dur": 0.25
+    },
+    {
+     "at": "again +0.6",
+     "target": "bit",
+     "do": "dab"
+    }
+   ],
+   "sfx": [
+    {
+     "at": "Add it +0.35",
+     "sound": "thud",
+     "volume": 1
+    },
+    {
+     "at": "again +0.5",
+     "sound": "thud",
+     "volume": 1
+    }
+   ],
+   "transition": "cut",
+   "hold": 0.7,
+   "claims": [
+    {
+     "text": "ChatGPT builds a reply piece by piece, repeatedly working out what could come next given the text so far.",
+     "kind": "verified",
+     "source": "https://writings.stephenwolfram.com/2023/02/what-is-chatgpt-doing-and-why-does-it-work/"
+    }
+   ]
+  },
+  {
+   "id": "s05",
+   "purpose": "explanation",
+   "visual": "A giant die flashes YOU on side after side, teases a hopeful party guest called Kevin, then flips back to YOU, shatters, and is replaced by a fresh die.",
+   "lines": [
+    {
+     "speaker": "narrator",
+     "text": "Picture a loaded die. \"Happy birthday to...\" Nearly every side says \"you.\" One says \"Kevin.\" New word, new die.",
+     "emotion": "playful",
+     "pause": 0.2
+    }
+   ],
+   "background": {
+    "type": "stage"
+   },
+   "characters": [
+    {
+     "id": "stix",
+     "cast": "stix",
+     "x": 17,
+     "scale": 0.72,
+     "facing": "right",
+     "enter": "none",
+     "enterAt": "start",
+     "expression": "surprised"
+    },
+    {
+     "id": "boss",
+     "cast": "boss",
+     "x": 83,
+     "scale": 0.72,
+     "facing": "left",
+     "enter": "pop",
+     "enterAt": "One says",
+     "expression": "excited",
+     "costume": "party"
+    }
+   ],
+   "props": [
+    {
+     "id": "dieYou",
+     "type": "custom",
+     "x": 50,
+     "y": 0,
+     "size": "large",
+     "count": 1,
+     "layout": "pile",
+     "enterStyle": "pop",
+     "layer": "back",
+     "shapes": [
+      {
+       "kind": "rect",
+       "x": -46,
+       "y": -72,
+       "w": 72,
+       "h": 72,
+       "fill": "white",
+       "stroke": "ink",
+       "strokeWidth": 3
+      },
+      {
+       "kind": "path",
+       "d": "M-46 -72 L-24 -94 L48 -94 L26 -72 Z",
+       "fill": "yellow",
+       "stroke": "ink",
+       "strokeWidth": 3
+      },
+      {
+       "kind": "path",
+       "d": "M26 -72 L48 -94 L48 -22 L26 0 Z",
+       "fill": "orange",
+       "stroke": "ink",
+       "strokeWidth": 3
+      },
+      {
+       "kind": "text",
+       "x": -10,
+       "y": -27,
+       "text": "YOU",
+       "size": 30,
+       "fill": "ink"
+      },
+      {
+       "kind": "text",
+       "x": 1,
+       "y": -79,
+       "text": "YOU",
+       "size": 13,
+       "fill": "ink"
+      },
+      {
+       "kind": "text",
+       "x": 37,
+       "y": -43,
+       "text": "YOU",
+       "size": 9,
+       "fill": "ink"
+      }
+     ]
+    },
+    {
+     "id": "dieKevin",
+     "type": "custom",
+     "x": 50,
+     "y": 0,
+     "size": "large",
+     "count": 1,
+     "layout": "pile",
+     "enter": "Kevin",
+     "enterStyle": "pop",
+     "layer": "back",
+     "shapes": [
+      {
+       "kind": "rect",
+       "x": -46,
+       "y": -72,
+       "w": 72,
+       "h": 72,
+       "fill": "pink",
+       "stroke": "ink",
+       "strokeWidth": 3
+      },
+      {
+       "kind": "path",
+       "d": "M-46 -72 L-24 -94 L48 -94 L26 -72 Z",
+       "fill": "yellow",
+       "stroke": "ink",
+       "strokeWidth": 3
+      },
+      {
+       "kind": "path",
+       "d": "M26 -72 L48 -94 L48 -22 L26 0 Z",
+       "fill": "orange",
+       "stroke": "ink",
+       "strokeWidth": 3
+      },
+      {
+       "kind": "text",
+       "x": -10,
+       "y": -29,
+       "text": "KEVIN",
+       "size": 21,
+       "fill": "ink"
+      },
+      {
+       "kind": "text",
+       "x": 1,
+       "y": -79,
+       "text": "YOU",
+       "size": 13,
+       "fill": "ink"
+      },
+      {
+       "kind": "text",
+       "x": 37,
+       "y": -43,
+       "text": "YOU",
+       "size": 9,
+       "fill": "ink"
+      }
+     ]
+    },
+    {
+     "id": "dieNew",
+     "type": "custom",
+     "x": 50,
+     "y": 0,
+     "size": "large",
+     "count": 1,
+     "layout": "pile",
+     "enter": "new die",
+     "enterStyle": "drop",
+     "layer": "back",
+     "shapes": [
+      {
+       "kind": "rect",
+       "x": -46,
+       "y": -72,
+       "w": 72,
+       "h": 72,
+       "fill": "teal",
+       "stroke": "ink",
+       "strokeWidth": 3
+      },
+      {
+       "kind": "path",
+       "d": "M-46 -72 L-24 -94 L48 -94 L26 -72 Z",
+       "fill": "white",
+       "stroke": "ink",
+       "strokeWidth": 3
+      },
+      {
+       "kind": "path",
+       "d": "M26 -72 L48 -94 L48 -22 L26 0 Z",
+       "fill": "blue",
+       "stroke": "ink",
+       "strokeWidth": 3
+      },
+      {
+       "kind": "text",
+       "x": -10,
+       "y": -20,
+       "text": "?",
+       "size": 48,
+       "fill": "white"
+      }
+     ]
+    }
+   ],
+   "diagrams": [
+    {
+     "id": "song",
+     "type": "tokens",
+     "area": "center",
+     "items": [
+      {
+       "label": "Happy",
+       "at": "Happy"
+      },
+      {
+       "label": "birthday",
+       "at": "birthday"
+      },
+      {
+       "label": "to",
+       "at": "birthday +0.4"
+      },
+      {
+       "label": "you",
+       "at": "New word"
+      }
+     ],
+     "enter": "Happy birthday"
+    }
+   ],
+   "texts": [],
+   "timeline": [
+    {
+     "at": "start",
+     "target": "camera",
+     "do": "zoom",
+     "to": "dieYou",
+     "amount": 1.4
+    },
+    {
+     "at": "start",
+     "target": "dieYou",
+     "do": "wobble"
+    },
+    {
+     "at": "start",
+     "target": "stix",
+     "do": "look",
+     "to": "dieYou"
+    },
+    {
+     "at": "loaded die",
+     "target": "dieYou",
+     "do": "spin"
+    },
+    {
+     "at": "Happy birthday",
+     "target": "camera",
+     "do": "reset",
+     "dur": 0.4
+    },
+    {
+     "at": "Happy birthday +0.1",
+     "target": "stix",
+     "do": "dance"
+    },
+    {
+     "at": "Nearly every",
+     "target": "dieYou",
+     "do": "spin"
+    },
+    {
+     "at": "side says",
+     "target": "dieYou",
+     "do": "spin"
+    },
+    {
+     "at": "you",
+     "target": "dieYou",
+     "do": "bounce"
+    },
+    {
+     "at": "you +0.1",
+     "target": "stix",
+     "do": "point",
+     "to": "dieYou"
+    },
+    {
+     "at": "One says",
+     "target": "dieYou",
+     "do": "shake",
+     "dur": 0.4
+    },
+    {
+     "at": "One says +0.15",
+     "target": "boss",
+     "do": "say",
+     "text": "Go on, Kevin!",
+     "style": "thought"
+    },
+    {
+     "at": "Kevin",
+     "target": "dieYou",
+     "do": "hide"
+    },
+    {
+     "at": "Kevin",
+     "target": "camera",
+     "do": "punch",
+     "to": "dieKevin",
+     "amount": 1.3
+    },
+    {
+     "at": "Kevin +0.1",
+     "target": "boss",
+     "do": "celebrate"
+    },
+    {
+     "at": "Kevin +0.55",
+     "target": "dieKevin",
+     "do": "hide"
+    },
+    {
+     "at": "Kevin +0.55",
+     "target": "dieYou",
+     "do": "appear",
+     "style": "pop"
+    },
+    {
+     "at": "Kevin +0.6",
+     "target": "camera",
+     "do": "reset",
+     "dur": 0.3
+    },
+    {
+     "at": "Kevin +0.7",
+     "target": "boss",
+     "do": "cry"
+    },
+    {
+     "at": "New word",
+     "target": "song",
+     "do": "highlight",
+     "amount": 4
+    },
+    {
+     "at": "New word +0.15",
+     "target": "dieYou",
+     "do": "explode"
+    },
+    {
+     "at": "New word +0.2",
+     "target": "stix",
+     "do": "surprised"
+    },
+    {
+     "at": "new die +0.3",
+     "target": "camera",
+     "do": "shake",
+     "dur": 0.3
+    },
+    {
+     "at": "new die +0.5",
+     "target": "stix",
+     "do": "scratch"
+    }
+   ],
+   "sfx": [
+    {
+     "at": "Kevin +0.7",
+     "sound": "fail",
+     "volume": 1
+    }
+   ],
+   "transition": "cut",
+   "hold": 0.7,
+   "claims": [
+    {
+     "text": "At each step the model produces a ranked list of possible next pieces, each with a probability.",
+     "kind": "verified",
+     "source": "https://writings.stephenwolfram.com/2023/02/what-is-chatgpt-doing-and-why-does-it-work/"
+    },
+    {
+     "text": "Choosing the next piece is like rolling a loaded die that is rebuilt after every piece, because the text has changed.",
+     "kind": "analogy",
+     "source": ""
+    }
+   ]
+  },
+  {
+   "id": "s06",
+   "purpose": "interrupt",
+   "visual": "Pip bursts out of a heap of dice to object, an avalanche of pages buries Bit, and Bit climbs out guessing better until a coach drops in and gives him a bow tie.",
+   "lines": [
+    {
+     "speaker": "pip",
+     "text": "Wait. Who loaded the die?",
+     "emotion": "curious",
+     "pause": 0.1
+    },
+    {
+     "speaker": "narrator",
+     "text": "Mountains of human writing. It practiced guessing until the guesses got good. Then people coached its manners.",
+     "emotion": "warm",
+     "pause": 0
+    }
+   ],
+   "background": {
+    "type": "library"
+   },
+   "characters": [
+    {
+     "id": "pip",
+     "cast": "pip",
+     "x": 24,
+     "scale": 1,
+     "facing": "right",
+     "enter": "pop",
+     "enterAt": "start",
+     "expression": "skeptical"
+    },
+    {
+     "id": "bit",
+     "cast": "bit",
+     "x": 79.19999999999999,
+     "scale": 1,
+     "facing": "left",
+     "enter": "none",
+     "enterAt": "start",
+     "expression": "neutral"
+    },
+    {
+     "id": "zoe",
+     "cast": "zoe",
+     "x": 51.599999999999994,
+     "scale": 1,
+     "facing": "right",
+     "enter": "drop",
+     "enterAt": "people coached",
+     "expression": "determined"
+    }
+   ],
+   "props": [
+    {
+     "id": "dicePile",
+     "type": "dice",
+     "x": 24,
+     "y": 0,
+     "size": "medium",
+     "count": 16,
+     "layout": "pile",
+     "enterStyle": "pop",
+     "layer": "front"
+    },
+    {
+     "id": "pages",
+     "type": "document",
+     "x": 68,
+     "y": 0,
+     "size": "large",
+     "count": 45,
+     "layout": "pile",
+     "enter": "Mountains",
+     "enterStyle": "drop",
+     "layer": "front"
+    },
+    {
+     "id": "badGuess",
+     "type": "token",
+     "x": 37.21972222222222,
+     "y": 58,
+     "size": "large",
+     "color": "red",
+     "label": "yoghurt",
+     "count": 1,
+     "layout": "pile",
+     "enter": "guessing",
+     "enterStyle": "pop",
+     "layer": "back"
+    },
+    {
+     "id": "goodGuess",
+     "type": "token",
+     "x": 67.8850925925926,
+     "y": 58,
+     "size": "large",
+     "color": "green",
+     "label": "you",
+     "count": 1,
+     "layout": "pile",
+     "enter": "guesses got",
+     "enterStyle": "pop",
+     "layer": "back"
+    },
+    {
+     "id": "bowtie",
+     "type": "custom",
+     "x": 68,
+     "y": 28,
+     "size": "tiny",
+     "count": 1,
+     "layout": "pile",
+     "enter": "coached",
+     "enterStyle": "pop",
+     "layer": "front",
+     "shapes": [
+      {
+       "kind": "path",
+       "d": "M0 -50 L-46 -80 L-46 -20 Z",
+       "fill": "red",
+       "stroke": "ink",
+       "strokeWidth": 5
+      },
+      {
+       "kind": "path",
+       "d": "M0 -50 L46 -80 L46 -20 Z",
+       "fill": "red",
+       "stroke": "ink",
+       "strokeWidth": 5
+      },
+      {
+       "kind": "circle",
+       "cx": 0,
+       "cy": -50,
+       "r": 12,
+       "fill": "yellow",
+       "stroke": "ink",
+       "strokeWidth": 5
+      }
+     ]
+    }
+   ],
+   "diagrams": [],
+   "texts": [],
+   "timeline": [
+    {
+     "at": "start",
+     "target": "camera",
+     "do": "zoom",
+     "to": "pip",
+     "amount": 1.6
+    },
+    {
+     "at": "start",
+     "target": "dicePile",
+     "do": "shake",
+     "dur": 0.4
+    },
+    {
+     "at": "Wait",
+     "target": "pip",
+     "do": "jump"
+    },
+    {
+     "at": "Who loaded",
+     "target": "pip",
+     "do": "point",
+     "to": "bit"
+    },
+    {
+     "at": "the die",
+     "target": "camera",
+     "do": "reset",
+     "dur": 0.4
+    },
+    {
+     "at": "the die +0.1",
+     "target": "bit",
+     "do": "shrug"
+    },
+    {
+     "at": "Mountains",
+     "target": "dicePile",
+     "do": "hide"
+    },
+    {
+     "at": "Mountains +0.15",
+     "target": "bit",
+     "do": "scared"
+    },
+    {
+     "at": "Mountains +0.3",
+     "target": "camera",
+     "do": "shake",
+     "dur": 0.5
+    },
+    {
+     "at": "human writing",
+     "target": "pip",
+     "do": "shock"
+    },
+    {
+     "at": "It practiced",
+     "target": "pages",
+     "do": "explode"
+    },
+    {
+     "at": "It practiced +0.1",
+     "target": "bit",
+     "do": "jump"
+    },
+    {
+     "at": "guessing",
+     "target": "bit",
+     "do": "throw"
+    },
+    {
+     "at": "guessing +0.3",
+     "target": "badGuess",
+     "do": "cross"
+    },
+    {
+     "at": "guessing +0.4",
+     "target": "pip",
+     "do": "shakehead"
+    },
+    {
+     "at": "guesses got",
+     "target": "badGuess",
+     "do": "hide"
+    },
+    {
+     "at": "guesses got",
+     "target": "bit",
+     "do": "throw"
+    },
+    {
+     "at": "got good +0.15",
+     "target": "goodGuess",
+     "do": "check"
+    },
+    {
+     "at": "got good +0.2",
+     "target": "pip",
+     "do": "clap"
+    },
+    {
+     "at": "Then people",
+     "target": "pip",
+     "do": "exit",
+     "to": "left"
+    },
+    {
+     "at": "Then people",
+     "target": "goodGuess",
+     "do": "hide"
+    },
+    {
+     "at": "people coached +0.2",
+     "target": "zoe",
+     "do": "say",
+     "text": "TWEEEET!",
+     "style": "shout"
+    },
+    {
+     "at": "coached",
+     "target": "bit",
+     "do": "surprised"
+    },
+    {
+     "at": "its manners",
+     "target": "camera",
+     "do": "zoom",
+     "to": "bit",
+     "amount": 1.5
+    },
+    {
+     "at": "its manners",
+     "target": "bowtie",
+     "do": "spin"
+    },
+    {
+     "at": "manners +0.3",
+     "target": "bit",
+     "do": "express",
+     "expression": "smug"
+    },
+    {
+     "at": "manners +0.4",
+     "target": "bit",
+     "do": "emote",
+     "text": "sparkle"
+    }
+   ],
+   "sfx": [
+    {
+     "at": "people coached +0.2",
+     "sound": "squeak",
+     "volume": 1
+    }
+   ],
+   "transition": "wipe",
+   "hold": 0.7,
+   "claims": [
+    {
+     "text": "During training, the model's internal values are adjusted slightly to reflect patterns in the data.",
+     "kind": "verified",
+     "source": "https://help.openai.com/en/articles/7842364-how-chatgpt-and-our-foundation-models-are-developed"
+    },
+    {
+     "text": "Training with human feedback made people prefer a model's answers.",
+     "kind": "verified",
+     "source": "https://arxiv.org/abs/2203.02155"
+    },
+    {
+     "text": "Training is like practicing a guessing game and then being coached on manners.",
+     "kind": "analogy",
+     "source": ""
+    }
+   ]
+  },
+  {
+   "id": "s07",
+   "purpose": "explanation",
+   "visual": "Stuck on a quiz question, Bit reaches for the I DON'T KNOW button, sees it scores nothing, and rolls a die of dates instead, celebrating whatever lands.",
+   "lines": [
+    {
+     "speaker": "narrator",
+     "text": "So, Nana's birthday? It never learned that. But training rewards guessing over \"I don't know.\" So it rolled.",
+     "emotion": "dramatic",
+     "pause": 0.3
+    }
+   ],
+   "background": {
+    "type": "classroom"
+   },
+   "characters": [
+    {
+     "id": "bit",
+     "cast": "bit",
+     "x": 26,
+     "scale": 1,
+     "facing": "right",
+     "enter": "none",
+     "enterAt": "start",
+     "expression": "thinking"
+    }
+   ],
+   "props": [
+    {
+     "id": "quiz",
+     "type": "card",
+     "x": 26,
+     "y": 58,
+     "size": "large",
+     "color": "white",
+     "label": "Nana's birthday?",
+     "count": 1,
+     "layout": "pile",
+     "enter": "Nana's birthday",
+     "enterStyle": "drop",
+     "layer": "back"
+    },
+    {
+     "id": "button",
+     "type": "button",
+     "x": 80,
+     "y": 0,
+     "size": "large",
+     "label": "I DON'T KNOW",
+     "count": 1,
+     "layout": "pile",
+     "enter": "But training",
+     "enterStyle": "rise",
+     "layer": "back"
+    },
+    {
+     "id": "score",
+     "type": "card",
+     "x": 74,
+     "y": 58,
+     "size": "large",
+     "color": "yellow",
+     "label": "GUESS = POINTS?",
+     "count": 1,
+     "layout": "pile",
+     "enter": "rewards guessing",
+     "enterStyle": "drop",
+     "layer": "back"
+    },
+    {
+     "id": "dateDie",
+     "type": "custom",
+     "x": 22,
+     "y": 0,
+     "size": "medium",
+     "count": 1,
+     "layout": "pile",
+     "enter": "guessing",
+     "enterStyle": "drop",
+     "layer": "front",
+     "shapes": [
+      {
+       "kind": "rect",
+       "x": -46,
+       "y": -72,
+       "w": 72,
+       "h": 72,
+       "fill": "white",
+       "stroke": "ink",
+       "strokeWidth": 3
+      },
+      {
+       "kind": "path",
+       "d": "M-46 -72 L-24 -94 L48 -94 L26 -72 Z",
+       "fill": "red",
+       "stroke": "ink",
+       "strokeWidth": 3
+      },
+      {
+       "kind": "path",
+       "d": "M26 -72 L48 -94 L48 -22 L26 0 Z",
+       "fill": "pink",
+       "stroke": "ink",
+       "strokeWidth": 3
+      },
+      {
+       "kind": "text",
+       "x": -10,
+       "y": -42,
+       "text": "DATE",
+       "size": 22,
+       "fill": "ink"
+      },
+      {
+       "kind": "text",
+       "x": -10,
+       "y": -10,
+       "text": "?",
+       "size": 32,
+       "fill": "red"
+      }
+     ]
+    },
+    {
+     "id": "marchDie",
+     "type": "custom",
+     "x": 22,
+     "y": 0,
+     "size": "large",
+     "count": 1,
+     "layout": "pile",
+     "enter": "it rolled +0.75",
+     "enterStyle": "pop",
+     "layer": "front",
+     "shapes": [
+      {
+       "kind": "rect",
+       "x": -46,
+       "y": -72,
+       "w": 72,
+       "h": 72,
+       "fill": "white",
+       "stroke": "ink",
+       "strokeWidth": 3
+      },
+      {
+       "kind": "path",
+       "d": "M-46 -72 L-24 -94 L48 -94 L26 -72 Z",
+       "fill": "red",
+       "stroke": "ink",
+       "strokeWidth": 3
+      },
+      {
+       "kind": "path",
+       "d": "M26 -72 L48 -94 L48 -22 L26 0 Z",
+       "fill": "pink",
+       "stroke": "ink",
+       "strokeWidth": 3
+      },
+      {
+       "kind": "text",
+       "x": -10,
+       "y": -50,
+       "text": "MARCH",
+       "size": 18,
+       "fill": "red"
+      },
+      {
+       "kind": "text",
+       "x": -10,
+       "y": -9,
+       "text": "9",
+       "size": 46,
+       "fill": "ink"
+      }
+     ]
+    }
+   ],
+   "diagrams": [],
+   "texts": [],
+   "timeline": [
+    {
+     "at": "start",
+     "target": "camera",
+     "do": "zoom",
+     "to": "bit",
+     "amount": 1.5
+    },
+    {
+     "at": "start",
+     "target": "bit",
+     "do": "sit"
+    },
+    {
+     "at": "Nana's birthday",
+     "target": "camera",
+     "do": "reset",
+     "dur": 0.4
+    },
+    {
+     "at": "Nana's birthday +0.2",
+     "target": "bit",
+     "do": "look",
+     "to": "quiz"
+    },
+    {
+     "at": "It never",
+     "target": "bit",
+     "do": "scratch"
+    },
+    {
+     "at": "never learned",
+     "target": "bit",
+     "do": "emote",
+     "text": "?"
+    },
+    {
+     "at": "learned that",
+     "target": "quiz",
+     "do": "shake",
+     "dur": 0.4
+    },
+    {
+     "at": "But training",
+     "target": "bit",
+     "do": "walk",
+     "to": 54
+    },
+    {
+     "at": "rewards guessing +0.2",
+     "target": "bit",
+     "do": "look",
+     "to": "score"
+    },
+    {
+     "at": "guessing +0.1",
+     "target": "score",
+     "do": "label",
+     "text": "GUESS: MAYBE!"
+    },
+    {
+     "at": "guessing +0.2",
+     "target": "score",
+     "do": "glow",
+     "color": "green"
+    },
+    {
+     "at": "I don't know",
+     "target": "bit",
+     "do": "point",
+     "to": "button"
+    },
+    {
+     "at": "don't know",
+     "target": "score",
+     "do": "label",
+     "text": "ZERO"
+    },
+    {
+     "at": "don't know",
+     "target": "score",
+     "do": "glow",
+     "color": "red"
+    },
+    {
+     "at": "know",
+     "target": "button",
+     "do": "cross"
+    },
+    {
+     "at": "know +0.1",
+     "target": "bit",
+     "do": "surprised"
+    },
+    {
+     "at": "know +0.4",
+     "target": "bit",
+     "do": "face",
+     "to": "dateDie"
+    },
+    {
+     "at": "So it rolled",
+     "target": "bit",
+     "do": "shrug"
+    },
+    {
+     "at": "it rolled",
+     "target": "dateDie",
+     "do": "move",
+     "to": 38,
+     "y": 35,
+     "style": "arc"
+    },
+    {
+     "at": "it rolled",
+     "target": "dateDie",
+     "do": "spin"
+    },
+    {
+     "at": "it rolled +0.05",
+     "target": "bit",
+     "do": "throw"
+    },
+    {
+     "at": "it rolled +0.4",
+     "target": "dateDie",
+     "do": "move",
+     "to": 22,
+     "y": 0,
+     "style": "arc"
+    },
+    {
+     "at": "it rolled +0.75",
+     "target": "dateDie",
+     "do": "hide"
+    },
+    {
+     "at": "it rolled +0.8",
+     "target": "camera",
+     "do": "punch",
+     "to": "marchDie",
+     "amount": 1.3
+    },
+    {
+     "at": "it rolled +0.9",
+     "target": "bit",
+     "do": "celebrate"
+    },
+    {
+     "at": "it rolled +1",
+     "target": "bit",
+     "do": "emote",
+     "text": "sparkle"
+    }
+   ],
+   "sfx": [
+    {
+     "at": "don't know",
+     "sound": "buzzer",
+     "volume": 1
+    },
+    {
+     "at": "it rolled +0.9",
+     "sound": "applause",
+     "volume": 1
+    }
+   ],
+   "transition": "cut",
+   "hold": 0.7,
+   "claims": [
+    {
+     "text": "OpenAI argued that models make things up because standard training and evaluation reward guessing over admitting uncertainty.",
+     "kind": "verified",
+     "source": "https://openai.com/index/why-language-models-hallucinate/"
+    }
+   ]
+  },
+  {
+   "id": "s08",
+   "purpose": "payoff",
+   "visual": "Two glowing signs slide into one and Stix relaxes beneath them, until they drift apart and a March ninth calendar drops through the gap and flattens him.",
+   "lines": [
+    {
+     "speaker": "narrator",
+     "text": "At heart, it's picking what sounds right. Often, that is right.",
+     "emotion": "serious",
+     "pause": 0.4
+    },
+    {
+     "speaker": "narrator",
+     "text": "Sometimes, it's March ninth.",
+     "emotion": "whisper",
+     "pause": 0.6
+    }
+   ],
+   "background": {
+    "type": "night"
+   },
+   "characters": [
+    {
+     "id": "stix",
+     "cast": "stix",
+     "x": 22,
+     "scale": 1,
+     "facing": "right",
+     "enter": "none",
+     "enterAt": "start",
+     "expression": "skeptical"
+    },
+    {
+     "id": "bit",
+     "cast": "bit",
+     "x": 82,
+     "scale": 1,
+     "facing": "left",
+     "enter": "none",
+     "enterAt": "start",
+     "expression": "happy"
+    }
+   ],
+   "props": [
+    {
+     "id": "sounds",
+     "type": "card",
+     "x": 26,
+     "y": 58,
+     "size": "large",
+     "color": "yellow",
+     "label": "SOUNDS RIGHT",
+     "count": 1,
+     "layout": "pile",
+     "enterStyle": "pop",
+     "layer": "back"
+    },
+    {
+     "id": "isRight",
+     "type": "card",
+     "x": 74,
+     "y": 58,
+     "size": "large",
+     "color": "green",
+     "label": "IS RIGHT",
+     "count": 1,
+     "layout": "pile",
+     "enter": "Often",
+     "enterStyle": "slide-right",
+     "layer": "front"
+    },
+    {
+     "id": "calendar",
+     "type": "calendar",
+     "x": 50,
+     "y": 0,
+     "size": "large",
+     "color": "red",
+     "label": "MARCH 9",
+     "count": 1,
+     "layout": "pile",
+     "enter": "March ninth",
+     "enterStyle": "drop",
+     "layer": "front"
+    }
+   ],
+   "diagrams": [],
+   "texts": [],
+   "timeline": [
+    {
+     "at": "start",
+     "target": "sounds",
+     "do": "float"
+    },
+    {
+     "at": "start",
+     "target": "stix",
+     "do": "look",
+     "to": "sounds"
+    },
+    {
+     "at": "At heart",
+     "target": "camera",
+     "do": "zoom",
+     "to": "bit",
+     "amount": 1.4
+    },
+    {
+     "at": "picking",
+     "target": "bit",
+     "do": "point",
+     "to": "sounds"
+    },
+    {
+     "at": "what sounds",
+     "target": "camera",
+     "do": "reset",
+     "dur": 0.4
+    },
+    {
+     "at": "sounds right",
+     "target": "sounds",
+     "do": "glow",
+     "color": "yellow"
+    },
+    {
+     "at": "sounds right +0.2",
+     "target": "stix",
+     "do": "think"
+    },
+    {
+     "at": "Often +0.3",
+     "target": "sounds",
+     "do": "move",
+     "to": 50
+    },
+    {
+     "at": "Often +0.3",
+     "target": "isRight",
+     "do": "move",
+     "to": 50
+    },
+    {
+     "at": "Often +0.3",
+     "target": "stix",
+     "do": "walk",
+     "to": 50
+    },
+    {
+     "at": "that is right +0.3",
+     "target": "isRight",
+     "do": "glow",
+     "color": "green"
+    },
+    {
+     "at": "that is right +0.4",
+     "target": "isRight",
+     "do": "check"
+    },
+    {
+     "at": "that is right +0.6",
+     "target": "stix",
+     "do": "express",
+     "expression": "happy"
+    },
+    {
+     "at": "Sometimes",
+     "target": "sounds",
+     "do": "move",
+     "to": 20
+    },
+    {
+     "at": "Sometimes",
+     "target": "isRight",
+     "do": "move",
+     "to": 80
+    },
+    {
+     "at": "Sometimes +0.2",
+     "target": "stix",
+     "do": "look",
+     "to": "up"
+    },
+    {
+     "at": "Sometimes +0.3",
+     "target": "stix",
+     "do": "emote",
+     "text": "sweat"
+    },
+    {
+     "at": "March ninth +0.2",
+     "target": "stix",
+     "do": "fall"
+    },
+    {
+     "at": "March ninth +0.25",
+     "target": "camera",
+     "do": "shake",
+     "dur": 0.4
+    },
+    {
+     "at": "ninth +0.3",
+     "target": "bit",
+     "do": "nod"
+    },
+    {
+     "at": "ninth +0.6",
+     "target": "camera",
+     "do": "zoom",
+     "to": "calendar",
+     "amount": 1.4
+    },
+    {
+     "at": "ninth +0.7",
+     "target": "stix",
+     "do": "express",
+     "expression": "dizzy"
+    }
+   ],
+   "sfx": [
+    {
+     "at": "Sometimes",
+     "sound": "slide_down",
+     "volume": 1
+    }
+   ],
+   "transition": "iris",
+   "hold": 0.7,
+   "claims": [
+    {
+     "text": "The model generates likely text rather than guaranteed truths, so its answers are often right but sometimes wrong.",
+     "kind": "verified",
+     "source": "https://openai.com/index/why-language-models-hallucinate/"
+    }
+   ]
+  },
+  {
+   "id": "s09",
+   "purpose": "ending",
+   "visual": "Stix skids in with a cake dated March 9th, Nana swipes the date off and eats it, then Bit rises from behind the cake, as serenely sure as ever.",
+   "lines": [
+    {
+     "speaker": "narrator",
+     "text": "A calm voice isn't proof. Check the date before you order the cake.",
+     "emotion": "warm",
+     "pause": 0.3
+    }
+   ],
+   "background": {
+    "type": "kitchen"
+   },
+   "characters": [
+    {
+     "id": "stix",
+     "cast": "stix",
+     "x": 24,
+     "scale": 1,
+     "facing": "right",
+     "enter": "run-left",
+     "enterAt": "start",
+     "expression": "excited"
+    },
+    {
+     "id": "nana",
+     "cast": "nana",
+     "x": 79.19999999999999,
+     "scale": 1,
+     "facing": "left",
+     "enter": "none",
+     "enterAt": "start",
+     "expression": "skeptical",
+     "costume": "party"
+    },
+    {
+     "id": "bit",
+     "cast": "bit",
+     "x": 51.599999999999994,
+     "scale": 0.8,
+     "facing": "right",
+     "enter": "rise",
+     "enterAt": "end +0.2",
+     "expression": "happy"
+    }
+   ],
+   "props": [
+    {
+     "id": "cake",
+     "type": "cake",
+     "x": 28,
+     "y": 14,
+     "size": "medium",
+     "color": "pink",
+     "count": 1,
+     "layout": "pile",
+     "enterStyle": "pop",
+     "layer": "front"
+    },
+    {
+     "id": "date",
+     "type": "token",
+     "x": 50,
+     "y": 21,
+     "size": "small",
+     "color": "yellow",
+     "label": "MARCH 9TH",
+     "count": 1,
+     "layout": "pile",
+     "enter": "isn't",
+     "enterStyle": "pop",
+     "layer": "front"
+    },
+    {
+     "id": "tick",
+     "type": "check",
+     "x": 50,
+     "y": 56,
+     "size": "small",
+     "color": "green",
+     "count": 1,
+     "layout": "pile",
+     "enter": "end +0.6",
+     "enterStyle": "pop",
+     "layer": "back"
+    }
+   ],
+   "diagrams": [],
+   "texts": [
+    {
+     "id": "t1",
+     "text": "NOT PROOF",
+     "style": "stamp",
+     "pos": "top",
+     "at": "proof",
+     "until": "before",
+     "color": "red"
+    }
+   ],
+   "timeline": [
+    {
+     "at": "start",
+     "target": "cake",
+     "do": "attach",
+     "to": "stix"
+    },
+    {
+     "at": "start",
+     "target": "nana",
+     "do": "sit"
+    },
+    {
+     "at": "start +0.1",
+     "target": "nana",
+     "do": "look",
+     "to": "stix"
+    },
+    {
+     "at": "calm",
+     "target": "stix",
+     "do": "carry"
+    },
+    {
+     "at": "voice",
+     "target": "cake",
+     "do": "move",
+     "to": 50,
+     "y": 0,
+     "style": "arc"
+    },
+    {
+     "at": "voice +0.3",
+     "target": "cake",
+     "do": "bounce"
+    },
+    {
+     "at": "isn't",
+     "target": "stix",
+     "do": "celebrate"
+    },
+    {
+     "at": "proof",
+     "target": "nana",
+     "do": "shakehead"
+    },
+    {
+     "at": "proof +0.2",
+     "target": "stix",
+     "do": "express",
+     "expression": "confused"
+    },
+    {
+     "at": "Check",
+     "target": "camera",
+     "do": "punch",
+     "to": "date",
+     "amount": 1.6
+    },
+    {
+     "at": "date",
+     "target": "date",
+     "do": "shake",
+     "dur": 0.4
+    },
+    {
+     "at": "date +0.2",
+     "target": "stix",
+     "do": "shock",
+     "to": "date"
+    },
+    {
+     "at": "before",
+     "target": "camera",
+     "do": "reset",
+     "dur": 0.4
+    },
+    {
+     "at": "before",
+     "target": "nana",
+     "do": "point",
+     "to": "date"
+    },
+    {
+     "at": "before +0.2",
+     "target": "date",
+     "do": "move",
+     "to": "nana",
+     "y": 32,
+     "style": "arc"
+    },
+    {
+     "at": "order",
+     "target": "date",
+     "do": "hide"
+    },
+    {
+     "at": "order +0.1",
+     "target": "nana",
+     "do": "express",
+     "expression": "smug"
+    },
+    {
+     "at": "cake",
+     "target": "stix",
+     "do": "facepalm"
+    },
+    {
+     "at": "end",
+     "target": "nana",
+     "do": "wave"
+    },
+    {
+     "at": "end +0.1",
+     "target": "nana",
+     "do": "emote",
+     "text": "hearts"
+    },
+    {
+     "at": "end +0.3",
+     "target": "stix",
+     "do": "sit"
+    },
+    {
+     "at": "end +0.4",
+     "target": "stix",
+     "do": "express",
+     "expression": "embarrassed"
+    },
+    {
+     "at": "end +0.6",
+     "target": "bit",
+     "do": "nod"
+    },
+    {
+     "at": "end +0.8",
+     "target": "stix",
+     "do": "look",
+     "to": "bit"
+    },
+    {
+     "at": "end +0.8",
+     "target": "nana",
+     "do": "look",
+     "to": "camera"
+    }
+   ],
+   "sfx": [
+    {
+     "at": "start +0.3",
+     "sound": "squeak",
+     "volume": 1
+    },
+    {
+     "at": "end +0.6",
+     "sound": "ding",
+     "volume": 1
+    }
+   ],
+   "transition": "iris",
+   "hold": 0.7,
+   "claims": [
+    {
+     "text": "Confident wording does not mean an answer is correct, so important facts are worth checking.",
+     "kind": "general-knowledge",
+     "source": "Research notes, misconceptions"
+    }
+   ]
+  }
+ ],
+ "voices": {},
+ "thumbnails": [
+  {
+   "layout": "big-face",
+   "headline": "IT'S JUST GUESSING",
+   "highlight": "GUESSING",
+   "background": "yellow",
+   "cast": "stix",
+   "expression": "shocked",
+   "pose": "shock",
+   "prop": "dice",
+   "propLabel": "",
+   "prop2": "",
+   "prop2Label": "",
+   "idea": "A single die next to a horrified face turns a trusted tool into a gamble. The viewer wonders: is every answer I got really a guess?"
+  },
+  {
+   "layout": "versus",
+   "headline": "SMOOTH ISN'T TRUE",
+   "highlight": "TRUE",
+   "background": "purple",
+   "cast": "zoe",
+   "expression": "confused",
+   "pose": "shrug",
+   "prop": "megaphone",
+   "propLabel": "",
+   "prop2": "check",
+   "prop2Label": "",
+   "idea": "Sounding right and being right are split into two separate objects, with Zoe stuck between them. The viewer wonders: which one have I been trusting?"
+  },
+  {
+   "layout": "tiny-vs-huge",
+   "headline": "SAME CALM VOICE",
+   "highlight": "SAME",
+   "background": "red",
+   "cast": "pip",
+   "expression": "skeptical",
+   "pose": "think",
+   "prop": "robot",
+   "propLabel": "",
+   "prop2": "",
+   "prop2Label": "",
+   "idea": "A tiny doubter stares up at a giant, unbothered robot on a danger-red background. The viewer wonders: if it sounds the same either way, how would I ever catch the mistake?"
+  }
+ ]
+}

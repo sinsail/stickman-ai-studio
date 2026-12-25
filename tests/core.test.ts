@@ -1,0 +1,102 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import fs from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+process.env.STUDIO_PROJECTS_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-test-')); process.env.STUDIO_LLM = 'offline';
+const { resolveCue, estimateWords, tokenize } = await import('../src/animation-engine/cues');
+const { resolveScene, resolveVideo } = await import('../src/animation-engine/resolve');
+const { charState, propState, cameraAt } = await import('../src/animation-engine/world');
+const { alignWords } = await import('../src/voiceover/align');
+const { chunkWords } = await import('../src/subtitles/chunks');
+const { normalizeScene, sceneProblems } = await import('../src/scene-generator');
+const { heuristicVisual } = await import('../src/scene-generator/heuristic');
+const { quickEdit } = await import('../src/video-editor/rules');
+const { editProject } = await import('../src/video-editor');
+const { extractJson } = await import('../src/scriptwriter/llm');
+const { lintScript, planFor } = await import('../src/storytelling/structure');
+const { Project, Scene, ScriptDraft, Settings } = await import('../src/core/schema');
+const { commitProject, loadProject, undo, redo, history, projectDir } = await import('../src/core/store');
+const { clipKey } = await import('../src/render');
+const { captions } = await import('../src/subtitles/export');
+const { wobble } = await import('../src/components/Boil');
+const cat = await import('../src/core/catalog');
+const { sound } = await import('../src/audio/synth');
+const demo = JSON.parse(fs.readFileSync(new URL('../templates/demo.json', import.meta.url), 'utf8'));
+const make = (id = 'test') => Project.parse({ id, createdAt: '', updatedAt: '', input: { topic: 'x' }, settings: {}, script: { title: 'Test', hooks: [1, 2, 3].map((n) => ({ text: `h${n}` })) }, scenes: demo.scenes });
+
+test('cues find spoken phrases, offsets and percentages', () => {
+  const { words, duration } = estimateWords([{ text: 'But you only have one delivery truck.' }]);
+  assert.equal(resolveCue('delivery truck', words, duration), words[5].s);
+  assert.ok(Math.abs(resolveCue('delivery truck +0.4', words, duration)! - words[5].s - 0.4) < 1e-9);
+  assert.equal(resolveCue('50%', words, duration), duration / 2); assert.equal(resolveCue('banana split', words, duration), null);
+});
+test('alignment survives a misheard and a missing word', () => {
+  const script = tokenize('the quick brown fox jumps').map((w) => ({ w, line: 0 }));
+  const { words, confidence } = alignWords(script, [{ w: 'the', s: 0, e: 0.1 }, { w: 'quack', s: 0.2, e: 0.4 }, { w: 'fox', s: 0.9, e: 1.1 }, { w: 'jumps', s: 1.2, e: 1.5 }], 0, 1.6);
+  assert.equal(words[1].s, 0.2); assert.equal(words[3].s, 0.9); assert.ok(words[2].s >= words[1].s && words[2].e <= 0.9 + 1e-6); assert.equal(confidence, 0.8);
+});
+test('a missed word between two overlapping words stays in order', () => {
+  const { words } = alignWords(['every', "one's", 'a', 'bumper'].map((w) => ({ w, line: 0 })), [{ w: 'every', s: 4.72, e: 5.26 }, { w: 'a', s: 5.24, e: 5.36 }, { w: 'bumper', s: 5.36, e: 5.7 }], 0, 5.75);
+  for (let i = 0; i < words.length; i++) { assert.ok(words[i].e >= words[i].s); if (i) assert.ok(words[i].s >= words[i - 1].s); }
+});
+test('every action, prop, background and sound in the catalogue can be drawn or played', () => {
+  const s = Scene.parse({ id: 's01', lines: [{ text: 'one two three four five six seven eight' }], characters: [{ id: 'stix', cast: 'stix' }], props: Object.keys(cat.PROP_TYPES).map((type) => ({ id: type, type })), timeline: [...Object.keys(cat.CHARACTER_ACTIONS), ...Object.keys(cat.CHARACTER_MODIFIERS)].map((a, i) => ({ at: `${i * 2}%`, target: 'stix', do: a, to: 70, text: 'x' })) });
+  const R = resolveScene(s, Settings.parse({}), undefined, { index: 0, total: 1 });
+  for (let t = 0; t < R.duration; t += 0.1) { const c = charState(R, 'stix', t), cam = cameraAt(R, t); assert.ok([c.x, c.y, cam.cx, cam.z].every(Number.isFinite), `broken at ${t}`); assert.ok(Object.values(c.sk).every((v) => typeof v === 'number' ? Number.isFinite(v) : true)); }
+  for (const id of Object.keys(R.props)) assert.ok(Number.isFinite(propState(R, id, 1).x));
+  for (const q of cat.SFX) assert.ok(sound(q).length > 100 && sound(q).every(Number.isFinite), q);
+});
+test('captions keep every word in order and never overlap', () => {
+  const { words } = estimateWords([{ text: 'Imagine you have to deliver one hundred packages. But you only have one truck, and it is small.' }]);
+  for (const f of ['short', 'long'] as const) { const c = chunkWords(words, f); assert.deepEqual(c.flatMap((x) => x.words), words); for (let i = 1; i < c.length; i++) assert.ok(c[i].s >= c[i - 1].e - 1e-9); }
+  assert.ok(captions(make()).every((c, i, a) => c.e > c.s && (!i || c.s >= a[i - 1].e - 1e-6)));
+});
+test('invented props and speakers are repaired, not crashed on', () => {
+  const s = Scene.parse({ id: 's01', lines: [{ text: 'Look at the flux capacitor glow now' }, { speaker: 'pip', text: 'Wow' }], characters: [{ id: 'stix', cast: 'stix', x: 50 }], props: [{ id: 'a', type: 'flux capacitor', x: 50 }], timeline: [{ at: 'glow', target: 'a', do: 'glow' }, { at: 'x', target: 'ghost', do: 'jump' }, { at: 'now', target: 'stix', do: 'levitate' }] });
+  assert.ok(sceneProblems(s).length >= 3);
+  const n = normalizeScene(s, Settings.parse({}));
+  assert.equal(sceneProblems(n).filter((m) => /exist|not defined|not an action/.test(m)).length, 0); assert.ok(n.characters.some((c) => c.id === 'pip')); assert.notEqual(Math.round(n.props[0].x), 50);
+});
+test('word tiles in a row do not overlap', () => {
+  const n = normalizeScene(Scene.parse({ id: 's01', lines: [{ text: 'hello there my friend' }], props: ['Ladies', 'and', 'gentlemen'].map((label, i) => ({ id: label, type: 'token', label, x: 30 + i * 8, y: 50, size: 'large' })) }), Settings.parse({ format: 'short' }));
+  const w = (l: string, s: unknown) => ((Math.max(50, l.length * 13 + 18) * 244 * Number(typeof s === 'number' ? s : 1.55)) / 1080);
+  const a = n.props.map((p) => ({ x: p.x, w: w(p.label!, p.size) })); for (let i = 1; i < a.length; i++) assert.ok(a[i].x - a[i].w / 2 >= a[i - 1].x + a[i - 1].w / 2);
+});
+test('an edit changes only what it names, and undo restores the exact original', async () => {
+  const p = make(); commitProject(p, 'Original version'); const before = JSON.stringify(p.scenes);
+  const r = await editProject(p, 'Increase the subtitle size', () => {});
+  assert.equal(r.project.settings.subtitles.scale, 1.25); assert.deepEqual(r.changed, []); assert.equal(p.settings.subtitles.scale, 1);
+  undo('test'); assert.equal(loadProject('test').settings.subtitles.scale, 1); assert.equal(JSON.stringify(loadProject('test').scenes), before);
+  redo('test'); assert.equal(loadProject('test').settings.subtitles.scale, 1.25); assert.equal(history('test').entries.length, 2);
+});
+test('undo returns to what the edit was made from, even after an earlier undo', async () => {
+  const p = make('tree'); commitProject(p, 'one'); await editProject(p, 'Increase the subtitle size', () => {}); undo('tree');
+  await editProject(loadProject('tree'), 'Make the background simpler', () => {}); const back = undo('tree').project;
+  assert.equal(back.settings.subtitles.scale, 1); assert.equal(back.settings.backgroundDetail, 'full'); assert.equal(redo('tree').project.settings.backgroundDetail, 'simple');
+});
+test('only affected clips are redrawn', () => {
+  const a = make(), b = structuredClone(a); b.scenes[1].background.type = 'space';
+  const keys = (p: typeof a) => p.scenes.map((_, i) => clipKey(p, i, 'final', 'e'));
+  assert.deepEqual(keys(a).map((k, i) => k === keys(b)[i]), [true, false, true]);
+  b.scenes[1] = a.scenes[1]; b.settings.audio.music = 0; assert.deepEqual(keys(a), keys(b));
+});
+test('whole-video requests are settings; anything about a place is left to Claude', () => {
+  for (const q of ['Make the stickman more expressive', 'Make the animation faster', 'Make the background simpler', 'Increase the subtitle size']) assert.ok(quickEdit(q), q);
+  for (const q of ['Make the opening hook more dramatic', 'Add more humor to the first 30 seconds', 'Replace scene 4 with a better visual analogy', 'Add a funny reaction after the second explanation', 'Make the entire video more engaging', 'Make the subtitles bigger in scene 2']) assert.equal(quickEdit(q), null, q);
+});
+test('greetings and slow openings are rejected', () => {
+  const s = (t: string) => ScriptDraft.parse({ title: 't', hooks: [{ text: 'a' }, { text: 'b' }, { text: 'c' }], scenes: [{ purpose: 'hook', lines: [{ text: t }] }, { purpose: 'ending', lines: [{ text: 'bye' }] }] });
+  assert.ok(lintScript(s('Hello guys, welcome back to my channel.'), planFor(60, 'short')).some((x) => /greeting/.test(x)));
+  assert.ok(!lintScript(s('Your phone is lying to you.'), planFor(60, 'short')).some((x) => /greeting|opens|first sentence/.test(x)));
+});
+test('JSON is recovered from chatty replies', () => { assert.deepEqual(extractJson('Sure! ```json\n{"a":"}{"}\n``` done'), { a: '}{' }); assert.throws(() => extractJson('{"a": 1')); });
+test('project ids cannot escape the projects folder', () => { assert.throws(() => projectDir('../etc')); assert.throws(() => projectDir('a/b')); });
+test('the no-AI director yields drawable scenes', () => { const w = { id: 's01', purpose: 'story' as const, visual: '', lines: make().scenes[0].lines }; const s = normalizeScene(Scene.parse({ ...heuristicVisual(w, 1), lines: w.lines }), Settings.parse({})); assert.equal(sceneProblems(s).filter((m) => !/beats/.test(m)).length, 0); assert.ok(resolveVideo({ scenes: [s], settings: Settings.parse({}), voices: {} }).seconds > 2); });
+test('line wobble keeps shapes in place', () => { const n = [...wobble('M0 0h100v50a10 10 0 0 1-10 10H0z', 1, 2, 3).matchAll(/-?[\d.]+/g)].map((m) => Number(m[0])); assert.ok(n.length > 20 && n.every((v) => v > -5 && v < 105)); });
+test('ElevenLabs replies become word times (stubbed, not a live call)', async () => {
+  process.env.ELEVENLABS_API_KEY = 'x'; const { elevenSpeech } = await import('../src/voiceover/elevenlabs'); const real = globalThis.fetch; let sent: { url: string; body: Record<string, unknown> } | undefined;
+  const chars = [...'Hi there you'];
+  globalThis.fetch = (async (u: string, o: RequestInit) => { sent = { url: u, body: JSON.parse(String(o.body)) }; return new Response(JSON.stringify({ audio_base64: 'AAAA', alignment: { characters: chars, character_start_times_seconds: chars.map((_, i) => i / 10), character_end_times_seconds: chars.map((_, i) => (i + 1) / 10) } })); }) as typeof fetch;
+  try { const r = await elevenSpeech('Hi there you', 'voice1', 'excited', 9, {}); assert.deepEqual(r.words?.map((w) => [w.w, w.s]), [['Hi', 0], ['there', 0.3], ['you', 0.9]]); assert.match(sent!.url, /text-to-speech\/voice1\/with-timestamps/); assert.equal((sent!.body.voice_settings as { speed: number }).speed, 1.2); } finally { globalThis.fetch = real; }
+});

@@ -1,0 +1,45 @@
+{
+  "settings": { "format": "long" },
+  "voices": {},
+  "scenes": [
+    { "id": "s01", "purpose": "hook", "visual": "Mountain of packages, one tiny truck", "transition": "wipe",
+      "lines": [ { "text": "Imagine you have to deliver one hundred packages. But you only have one delivery truck.", "emotion": "dramatic" } ],
+      "background": { "type": "street" },
+      "characters": [ { "id": "stix", "cast": "stix", "x": 24, "enter": "none", "expression": "happy" } ],
+      "props": [
+        { "id": "pile", "type": "box", "x": 66, "size": "medium", "count": 28, "layout": "pile", "enter": "one hundred", "enterStyle": "drop" },
+        { "id": "truck", "type": "truck", "x": 43, "size": "small", "enter": "one delivery truck", "enterStyle": "slide-left", "layer": "front" } ],
+      "timeline": [
+        { "at": "start", "target": "camera", "do": "zoom", "to": "stix", "amount": 1.7 },
+        { "at": "Imagine", "target": "stix", "do": "talk" },
+        { "at": "one hundred", "target": "stix", "do": "shock", "to": "pile" },
+        { "at": "one hundred", "target": "camera", "do": "reset", "dur": 0.6 },
+        { "at": "But you", "target": "stix", "do": "scratch" },
+        { "at": "one delivery truck +0.5", "target": "stix", "do": "facepalm" },
+        { "at": "one delivery truck +0.5", "target": "truck", "do": "bounce" } ],
+      "sfx": [ { "at": "one delivery truck +0.6", "sound": "fail" } ] },
+    { "id": "s02", "purpose": "setup", "visual": "Boxes morph into data", "transition": "iris",
+      "lines": [ { "text": "That is basically the problem A.I. engineers face every single day. Too much data, and never enough computer." }, { "speaker": "bit", "text": "Please. No more.", "emotion": "whisper" } ],
+      "background": { "type": "datacenter" },
+      "characters": [ { "id": "stix", "cast": "stix", "x": 18 }, { "id": "bit", "cast": "bit", "x": 86, "facing": "left", "enter": "walk-right", "enterAt": "never enough" } ],
+      "props": [ { "id": "data", "type": "box", "x": 46, "size": "small", "count": 10, "layout": "pile" }, { "id": "pc", "type": "computer", "x": 71, "size": "large", "label": "HELP", "enter": "engineers", "enterStyle": "pop" } ],
+      "texts": [ { "id": "t1", "text": "Too much data", "style": "marker", "pos": "top", "at": "Too much data" } ],
+      "timeline": [
+        { "at": "problem", "target": "data", "do": "transform", "into": "datablock", "color": "blue" },
+        { "at": "A.I. engineers", "target": "stix", "do": "costume", "text": "engineer" },
+        { "at": "start", "target": "stix", "do": "explain" },
+        { "at": "Too much data", "target": "data", "do": "move", "to": "pc", "style": "arc" },
+        { "at": "Too much data", "target": "stix", "do": "panic" },
+        { "at": "never enough", "target": "pc", "do": "shake" },
+        { "at": "Please", "target": "camera", "do": "zoom", "to": "bit", "amount": 1.6 } ] },
+    { "id": "s03", "purpose": "payoff", "visual": "Diagram", "transition": "cut",
+      "lines": [ { "text": "So how does a chatbot answer? It guesses the next word. Ninety percent sure it is mat, and only one percent sure it is moon." } ],
+      "background": { "type": "plain" },
+      "characters": [ { "id": "stix", "cast": "stix", "x": 16 }, { "id": "noodle", "cast": "noodle", "x": 34, "facing": "left" } ],
+      "diagrams": [ { "id": "d1", "type": "probabilities", "area": "right", "title": "The cat sat on the ___", "enter": "It guesses", "items": [ { "label": "mat", "value": 90, "at": "Ninety" }, { "label": "sofa", "value": 9 }, { "label": "moon", "value": 1, "at": "one percent" } ] } ],
+      "timeline": [
+        { "at": "start", "target": "stix", "do": "think" }, { "at": "start", "target": "noodle", "do": "talk" },
+        { "at": "It guesses", "target": "noodle", "do": "point", "to": "d1" }, { "at": "Ninety", "target": "d1", "do": "highlight", "amount": 1 },
+        { "at": "moon", "target": "stix", "do": "laugh" } ] }
+  ]
+}

@@ -1,0 +1,9 @@
+node_modules/
+models/
+.env
+projects/*
+!projects/.gitkeep
+renders/*
+!renders/.gitkeep
+.cache/
+*.log
