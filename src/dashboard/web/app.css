@@ -47,6 +47,10 @@ aside{display:flex;flex-direction:column;gap:14px;min-width:0}
 .log{max-width:860px;margin:0 auto;padding:0 20px 50px}.log ol{list-style:none;padding:0;margin:14px 0;font:19px/1.55 Patrick}.log li.warn{color:var(--deep)}
 .err{color:var(--red);font-weight:600}.note{color:var(--mute);font-size:14px}.set{display:grid;gap:11px}
 .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}a{color:var(--blue)}
+.facts{list-style:none;margin:8px 0 0;padding:0;font-size:14px}.facts li{padding:8px 0;border-top:1px solid #e9e7df;overflow-wrap:anywhere}.facts p{margin:2px 0}.facts del{color:var(--mute)}
+.v{font-weight:700}.v.supported,.v.ok{color:var(--green)}.v.wrong{color:var(--red)}.v.misleading,.v.unverified{color:var(--deep)}
+summary{cursor:pointer;font-weight:600;font-size:14px}.addvoice{margin-top:14px}.addvoice .set{margin-top:10px;max-width:420px}.set .addvoice{margin-top:0}
+.check{display:flex;gap:8px;align-items:center}.check input{margin:0;width:auto}
 @media(max-width:1020px){.studio{grid-template-columns:minmax(0,1fr)}.detail{grid-template-columns:1fr}}
 @media(max-width:600px){.studio{padding:12px}.top,.job{padding:9px 12px}}
 @media(prefers-reduced-motion:reduce){.job .bar i{transition:none}}

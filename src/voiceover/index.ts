@@ -6,19 +6,21 @@ import { config } from '../core/config';
 import type { Report } from '../core/progress';
 import type { Project, Scene, VoiceTake, Word } from '../core/schema';
 import { hash, projectDir } from '../core/store';
-import { bounds, decode, resample, rmsOf, SR, writeWav } from '../audio/pcm';
+import { bounds, decode, resample, rmsOf, SR, stretch, writeWav } from '../audio/pcm';
 import { estimateWords, tokenize } from '../animation-engine/cues';
 import { alignWords, scriptWords } from './align';
+import { chatterbox, chatterboxModel, refKey, voiceRef } from './chatterbox';
 import { elevenSpeech } from './elevenlabs';
 import { hasModel, hear, kokoro } from './local';
 
-export type Provider = 'elevenlabs' | 'kokoro' | 'silent';
+export type Provider = 'elevenlabs' | 'chatterbox' | 'kokoro' | 'silent';
 export function pickProvider(p: Project): Provider {
   const want = p.settings.voice.provider;
   if (want === 'elevenlabs' && !config.elevenlabs.key) throw new Error('ElevenLabs was chosen but ELEVENLABS_API_KEY is not set.');
   if (want === 'kokoro' && !hasModel('kokoro')) throw new Error('The local voice is not installed. Run: npm run setup');
-  if (want === 'elevenlabs' || want === 'kokoro' || want === 'silent') return want;
-  return config.elevenlabs.key ? 'elevenlabs' : hasModel('kokoro') ? 'kokoro' : 'silent';
+  if (want === 'chatterbox' && !chatterboxModel()) throw new Error('Chatterbox is not installed. Run: npm run setup:chatterbox');
+  if (want === 'elevenlabs' || want === 'chatterbox' || want === 'kokoro' || want === 'silent') return want;
+  return config.elevenlabs.key ? 'elevenlabs' : chatterboxModel() ? 'chatterbox' : hasModel('kokoro') ? 'kokoro' : 'silent';
 }
 const PACE: Record<Emotion, number> = { neutral: 1, excited: 1.07, curious: 1.01, dramatic: 0.93, playful: 1.04, serious: 0.95, warm: 0.96, whisper: 0.9, urgent: 1.12, sarcastic: 0.96 };
 const PITCH: Record<string, number> = { kid: 1.17, robot: 1.06, villain: 0.88, boss: 0.92, nana: 1.03, professor: 0.99 };
@@ -27,12 +29,27 @@ const NARRATORS: Record<string, number> = { bella: 1, nicole: 2, sarah: 3, sky: 
 export const narratorChoices = () => ({ kokoro: Object.keys(NARRATORS), elevenlabs: 'any ElevenLabs voice id' });
 
 const spoken = (s: string) => s.replace(/[*_`#]/g, '').replace(/\bA\.I\.(?=\s+[a-z])/g, 'AI').replace(/\s*[—–]\s*/g, ', ').replace(/…/g, '...').trim();
+const refOf = (role: string, narrator: boolean, chosen: string) => voiceRef(role, narrator ? chosen : '', (n) => NARRATORS[n.toLowerCase()]);
 export const textKey = (s: Scene) => hash(s.lines.map((l) => [l.speaker, l.text]));
 export function takeHash(p: Project, s: Scene, provider: Provider) {
   const v = p.settings.voice;
-  return hash([3, provider, s.lines, s.lines.map((l) => (l.speaker === 'narrator' ? v.narrator : roleOf(s, l.speaker))), v.speed, p.settings.format, provider === 'elevenlabs' ? config.elevenlabs.model : '']);
+  return hash([3, provider, s.lines, s.lines.map((l) => (l.speaker === 'narrator' ? v.narrator : roleOf(s, l.speaker))), v.speed, p.settings.format, provider === 'elevenlabs' ? config.elevenlabs.model : provider === 'chatterbox' ? [chatterboxModel(), s.lines.map((l) => refKey(refOf(l.speaker === 'narrator' ? 'host' : roleOf(s, l.speaker), l.speaker === 'narrator', v.narrator)))] : '']);
 }
 
+/** Chatterbox improvises: now and then it drops, repeats or garbles words. Listen to each take and try again when it did. */
+async function clearly(l: { text: string; pause?: number }, take: (seed: number) => Promise<{ pcm: Float32Array; rate: number }>) {
+  const script = scriptWords([l]), usual = estimateWords([{ text: l.text }]).duration; let best: { pcm: Float32Array; rate: number } | undefined, top = -Infinity;
+  for (let seed = 1; seed <= 3; seed++) {
+    const a = await take(seed); if (!hasModel('align')) return a;
+    const seconds = a.pcm.length / a.rate, heard = await hear(resample(a.pcm, a.rate, 16000), 16000), q = takeScore(script, heard, seconds, usual);
+    if (q > top) { top = q; best = a; }
+    if (q >= 0.85) break;
+  }
+  return best!;
+}
+export function takeScore(script: { w: string; line: number }[], heard: { w: string; s: number; e: number }[], seconds: number, usual: number): number {
+  return alignWords(script, heard, 0, seconds).confidence - Math.max(0, heard.length - script.length - 1) / script.length - (seconds > usual * 2 + 1.5 ? 0.5 : 0);
+}
 async function speakLine(p: Project, s: Scene, i: number, provider: Provider): Promise<{ pcm: Float32Array; words: Omit<Word, 'line'>[] | null }> {
   const l = s.lines[i], narrator = l.speaker === 'narrator', role = narrator ? 'host' : roleOf(s, l.speaker), chosen = p.settings.voice.narrator;
   const pitch = narrator ? 1 : PITCH[role] ?? 1, speed = p.settings.voice.speed * PACE[l.emotion] * (p.settings.format === 'short' ? 1.07 : 1);
@@ -42,6 +59,9 @@ async function speakLine(p: Project, s: Scene, i: number, provider: Provider): P
     const r = await elevenSpeech(spoken(l.text), id, l.emotion, speed, { before: s.lines[i - 1]?.text, after: s.lines[i + 1]?.text });
     const tmp = path.join(os.tmpdir(), `${hash([l, id, Math.random()])}.mp3`);
     fs.writeFileSync(tmp, r.mp3); pcm = await decode(tmp); fs.rmSync(tmp); words = r.words;
+  } else if (provider === 'chatterbox') {
+    const ref = refOf(role, narrator, chosen), shift = ref && 'file' in ref ? 1 : pitch, a = await clearly(l, (seed) => chatterbox(spoken(l.text), ref, seed));
+    pcm = await stretch(resample(a.pcm, a.rate * shift, SR), speed / shift);
   } else {
     const sid = narrator && chosen ? NARRATORS[chosen.toLowerCase()] ?? config.kokoro.voices.host : config.kokoro.voices[role] ?? 6;
     const a = await kokoro(spoken(l.text), sid, speed / pitch);

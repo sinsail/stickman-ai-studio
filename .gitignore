@@ -1,5 +1,8 @@
 node_modules/
 models/
+# Recordings of real voices stay on this computer
+assets/voices/
+__pycache__/
 .env
 projects/*
 !projects/.gitkeep

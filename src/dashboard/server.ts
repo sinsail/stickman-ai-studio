@@ -13,9 +13,11 @@ import { checkProject } from '../quality';
 import { approve, isCurrent, videoFile, type Quality } from '../render';
 import { closeBrowser } from '../render/engine';
 import { brain } from '../scriptwriter/llm';
-import { createProject, produce, sampleProject, saveProject, thumbnails, writeScriptDoc } from '../studio';
+import { factStatus } from '../factcheck';
+import { acceptClaim, createProject, factCheck, produce, sampleProject, saveProject, thumbnails, writeScriptDoc } from '../studio';
 import { editProject, regenerateScene } from '../video-editor';
 import { ensureVoices, importRecording, narratorChoices } from '../voiceover';
+import { addVoice, chatterboxModel, closeChatterbox, ownVoices } from '../voiceover/chatterbox';
 import { hasModel } from '../voiceover/local';
 
 const app = express(), PORT = config.port, uploads = path.join(config.cache, 'uploads');
@@ -49,10 +51,10 @@ const P = (q: Request) => loadProject(String(q.params.id));
 const view = (p: Project) => {
   const qf = projectDir(p.id, 'quality.json'), dir = projectDir(p.id, 'thumbnails'), info = (q: Quality) => { const f = videoFile(p, q); return fs.existsSync(f) ? { url: `/api/projects/${p.id}/file/${path.basename(f)}?v=${Math.round(fs.statSync(f).mtimeMs)}`, current: isCurrent(p, q), mb: Math.round(fs.statSync(f).size / 1e5) / 10 } : null; };
   const h = history(p.id);
-  return { project: p, history: h, canRedo: h.entries.some((e, i) => (e.from ?? h.entries[i - 1]?.version) === h.cursor && e.version !== h.cursor), preview: info('preview'), final: info('final'), qc: fs.existsSync(qf) ? JSON.parse(fs.readFileSync(qf, 'utf8')) : null, thumbs: fs.existsSync(dir) ? fs.readdirSync(dir).sort().map((f) => `/api/projects/${p.id}/file/thumbnails/${f}?v=${Math.round(fs.statSync(path.join(dir, f)).mtimeMs)}`) : [], exported: fs.existsSync(path.join(config.renders, `${p.id}-${p.settings.format}.mp4`)) };
+  return { project: p, facts: factStatus(p), history: h, canRedo: h.entries.some((e, i) => (e.from ?? h.entries[i - 1]?.version) === h.cursor && e.version !== h.cursor), preview: info('preview'), final: info('final'), qc: fs.existsSync(qf) ? JSON.parse(fs.readFileSync(qf, 'utf8')) : null, thumbs: fs.existsSync(dir) ? fs.readdirSync(dir).sort().map((f) => `/api/projects/${p.id}/file/thumbnails/${f}?v=${Math.round(fs.statSync(path.join(dir, f)).mtimeMs)}`) : [], exported: fs.existsSync(path.join(config.renders, `${p.id}-${p.settings.format}.mp4`)) };
 };
 
-app.get('/api/status', (_q, r) => void r.json({ brain: brain(), model: config.llm.model, elevenlabs: Boolean(config.elevenlabs.key), kokoro: hasModel('kokoro'), align: hasModel('align'), voices: narratorChoices().kokoro, sample: fs.existsSync(root('templates/sample.json')) }));
+app.get('/api/status', (_q, r) => void r.json({ brain: brain(), model: config.llm.model, elevenlabs: Boolean(config.elevenlabs.key), kokoro: hasModel('kokoro'), chatterbox: chatterboxModel(), ownVoices: ownVoices(), align: hasModel('align'), voices: narratorChoices().kokoro, sample: fs.existsSync(root('templates/sample.json')) }));
 app.get('/api/events', (q, r) => { r.writeHead(200, { 'content-type': 'text/event-stream', 'cache-control': 'no-cache', connection: 'keep-alive' }); clients.add(r); r.write(`data: ${JSON.stringify(job)}\n\n`); const beat = setInterval(() => r.write(': \n\n'), 20000); q.on('close', () => { clearInterval(beat); clients.delete(r); }); });
 app.get('/api/projects', (_q, r) => void r.json(listProjects().map((p) => ({ id: p.id, title: p.script.title, format: p.settings.format, status: p.status, scenes: p.scenes.length, updatedAt: p.updatedAt }))));
 app.get('/api/projects/:id', wrap((q, r) => r.json(view(P(q)))));
@@ -67,7 +69,7 @@ app.get('/api/projects/:id/file/*path', wrap((q, r) => {
 const num = (v: unknown) => (v === undefined || v === '' ? undefined : Number(v));
 app.post('/api/create', upload.array('files'), wrap((q, r) => {
   const b = q.body as Record<string, string>;
-  const input = ProjectInput.parse({ topic: b.topic ?? '', url: b.url || undefined, sourceFiles: ((q.files as Express.Multer.File[]) ?? []).map((f) => f.path), audience: b.audience || undefined, tone: b.tone || undefined, complexity: b.complexity || undefined, duration: num(b.duration) });
+  const input = ProjectInput.parse({ topic: b.topic ?? '', url: b.url || undefined, sourceFiles: ((q.files as Express.Multer.File[]) ?? []).map((f) => f.path), audience: b.audience || undefined, tone: b.tone || undefined, complexity: b.complexity || undefined, factCheck: b.factCheck || undefined, duration: num(b.duration) });
   const settings = Settings.parse({ format: b.format, style: b.style || undefined, voice: { provider: b.provider || 'auto', narrator: b.narrator ?? '' } });
   start(r, 'Making your video', undefined, async (report) => { const p = await createProject(input, settings, report); await thumbnails(p, report); return { projectId: p.id }; });
 }));
@@ -89,6 +91,9 @@ app.post('/api/projects/:id/thumbnails', wrap((q, r) => { const p = P(q); start(
 app.post('/api/projects/:id/check', wrap((q, r) => { const p = P(q); start(r, 'Checking quality', p.id, async (report) => { await checkProject(p, report); }); }));
 app.post('/api/projects/:id/recording', upload.single('file'), wrap((q, r) => { const p = P(q), f = q.file; if (!f) throw new Error('Choose an audio file.'); start(r, 'Matching your recording to the script', p.id, async (report) => { const k = await importRecording(p, f.path, report, q.body.scene || undefined); p.status = 'draft'; commitProject(p, 'Own recording'); return { message: `Recognised ${Math.round(k * 100)}% of the script. Animation now follows your voice.` }; }); }));
 app.delete('/api/projects/:id/recording', wrap((q, r) => { const p = P(q); start(r, 'Back to the generated voice', p.id, async (report) => { for (const k of Object.keys(p.voices)) if (p.voices[k].provider === 'recording') delete p.voices[k]; await ensureVoices(p, report); commitProject(p, 'Back to the generated voice'); }); }));
+app.post('/api/projects/:id/facts', wrap((q, r) => { const p = P(q), fix = Boolean(q.body.fix); start(r, fix ? 'Correcting the script' : 'Checking the facts', p.id, async (report) => { const e = await factCheck(p, report, { fix }), open = factStatus(e.project)!.open.length; return { changed: e.changed, message: open ? `${open} claim${open === 1 ? '' : 's'} need your eye.` : 'No open problems in the facts.' }; }); }));
+app.post('/api/projects/:id/facts/:n/accept', wrap((q, r) => { if (job?.state === 'running') return r.status(409).json({ error: 'Wait for the current job to finish.' }); acceptClaim(P(q), Number(q.params.n)); r.json({ ok: true }); }));
+app.post('/api/voices', upload.single('file'), wrap(async (q, r) => { if (!q.file) throw new Error('Choose an audio file.'); try { if (q.body.allowed !== 'yes') throw new Error('Confirm that this is your voice, or that you have permission to use it.'); r.json({ id: await addVoice(q.file.path, String(q.body.name ?? '')) }); } finally { fs.rmSync(q.file.path, { force: true }); } }));
 app.post('/api/projects/:id/approve', wrap((q, r) => { const p = P(q), qf = projectDir(p.id, 'quality.json'); if (fs.existsSync(qf) && JSON.parse(fs.readFileSync(qf, 'utf8')).ok === false) throw new Error('Some checks failed. Fix them and render again before approving.'); r.json({ file: approve(p) }); }));
 
 app.use('/fonts', express.static(root('assets/fonts')));
@@ -97,6 +102,6 @@ app.get('/', (_q, r) => r.sendFile(root('src/dashboard/web/index.html')));
 app.use((e: Error, _q: Request, r: Response, _n: NextFunction) => { r.status(400).json({ error: e.message }); });
 
 await esbuild.build({ entryPoints: [root('src/dashboard/web/app.tsx')], bundle: true, outdir: path.join(config.cache, 'web'), jsx: 'automatic', define: { 'process.env.NODE_ENV': '"production"' }, minify: true, loader: { '.json': 'json', '.css': 'css' }, external: ['/fonts/*'], logLevel: 'error' });
-const server = app.listen(PORT, '127.0.0.1', () => console.log(`Stickman AI Studio is open at http://localhost:${PORT}\nWriting: ${brain()}   Voice: ${config.elevenlabs.key ? 'ElevenLabs' : hasModel('kokoro') ? 'Kokoro (local)' : 'none, run npm run setup'}`));
+const server = app.listen(PORT, '127.0.0.1', () => console.log(`Stickman AI Studio is open at http://localhost:${PORT}\nWriting: ${brain()}   Voice: ${config.elevenlabs.key ? 'ElevenLabs' : chatterboxModel() ? 'Chatterbox (local)' : hasModel('kokoro') ? 'Kokoro (local)' : 'none, run npm run setup'}`));
 server.on('error', (e: NodeJS.ErrnoException) => { console.error(e.code === 'EADDRINUSE' ? `Port ${PORT} is in use. Start with another: PORT=4400 npm run dashboard` : e.message); process.exit(1); });
-for (const s of ['SIGINT', 'SIGTERM'] as const) process.on(s, () => { void closeBrowser().finally(() => process.exit(0)); });
+for (const s of ['SIGINT', 'SIGTERM'] as const) process.on(s, () => { void Promise.all([closeBrowser(), closeChatterbox()]).finally(() => process.exit(0)); });

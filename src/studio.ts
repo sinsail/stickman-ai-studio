@@ -15,6 +15,7 @@ import { directScenes } from './scene-generator';
 import { writeScript, writeThumbnails } from './scriptwriter';
 import { brain } from './scriptwriter/llm';
 import { draftFromText } from './scriptwriter/offline';
+import { applyToDraft, checkFacts, claimsFor, DESCRIPTION, evidenceFor, factStatus, needsWork, passagesOf, saveSources, TITLE, type Checked, type Evidence } from './factcheck';
 import { exportSubtitles } from './subtitles/export';
 import { ensureVoices, pickProvider } from './voiceover';
 
@@ -26,19 +27,55 @@ export async function createProject(rawInput: unknown, rawSettings: unknown, rep
   const r = await research(input, report);
   if (!input.topic) input.topic = r.sources[0]?.title ?? 'Untitled';
   report({ stage: 'research', level: 'done', message: `${r.data.facts.length} facts from ${r.data.sources.length} source${r.data.sources.length === 1 ? '' : 's'}` });
-  const script = brain() === 'offline' ? draftFromText(input, settings, r.sources) : await writeScript(input, settings, r.data, report);
-  const words = script.scenes.map((s, i) => ({ ...s, id: `s${String(i + 1).padStart(2, '0')}` })), { scenes: _s, ...meta } = script; void _s;
+  let script = brain() === 'offline' ? draftFromText(input, settings, r.sources) : await writeScript(input, settings, r.data, report);
+  script.scenes = script.scenes.map((s, i) => ({ ...s, id: `s${String(i + 1).padStart(2, '0')}` }));
+  let checked: Checked | undefined;
+  if (input.factCheck !== 'off' && brain() !== 'offline') {
+    const evidence: Evidence = { research: r.data, sources: r.sources, web: !input.sourceFiles.length };
+    // A failed check must not cost the finished script. The project says that it is unchecked.
+    try { checked = await checkFacts(passagesOf(script, script.scenes), evidence, report, { fix: input.factCheck === 'fix' }); script = applyToDraft(script, checked); }
+    catch (e) { report({ stage: 'facts', level: 'warn', message: `The fact-check did not finish: ${(e as Error).message.slice(0, 200)} Try again with: npm run factcheck` }); }
+  }
+  const words = script.scenes, { scenes: _s, ...meta } = script; void _s;
   report({ stage: 'script', level: 'done', message: `"${script.title}", ${words.length} scenes` });
   settings.audio.mood = script.musicMood;
   const id = newId(script.title);
   fs.mkdirSync(projectDir(id), { recursive: true });
-  writeJson(projectDir(id, 'research.json'), r.data); writeJson(projectDir(id, 'script.json'), script);
+  writeJson(projectDir(id, 'research.json'), r.data); writeJson(projectDir(id, 'script.json'), script); saveSources(id, r.sources);
   const [scenes, thumbnails] = await Promise.all([directScenes(script, words, settings, { format: settings.format }, report), concepts(script.title, script.bigIdea, script.hooks[script.chosenHook]?.text ?? '').catch(() => fallbackThumbs(script.title))]);
   const now = new Date().toISOString();
-  const p = Project.parse({ id, createdAt: now, updatedAt: now, writer: brain(), input, settings, research: r.data, script: meta, scenes, thumbnails });
+  const p = Project.parse({ id, createdAt: now, updatedAt: now, writer: brain(), input, settings, research: r.data, factCheck: checked?.report, script: meta, scenes, thumbnails });
   await fitDuration(p, report);
   writeScriptDoc(p); commitProject(p, 'Original version');
   return p;
+}
+/** Check a finished project. With `fix`, wrong lines are rewritten and only those scenes are drawn again. */
+export async function factCheck(before: Project, report: Report, o: { fix?: boolean } = {}): Promise<{ project: Project; changed: string[] }> {
+  const p: Project = structuredClone(before), st = factStatus(p), start = passagesOf(p.script, p.scenes), known = p.factCheck?.claims.filter((c) => !st!.stale.includes(c.id));
+  // Fixing builds on the last check and only looks again at what changed since. A plain check starts from nothing.
+  const c = await checkFacts(start, evidenceFor(p), report, o.fix && known ? { fix: true, before: known, only: st!.stale } : { fix: Boolean(o.fix) });
+  // Decisions you already made about the same words stay.
+  if (known) for (const x of c.report.claims) if (known.some((k) => k.accepted && k.id === x.id && k.claim === x.claim)) x.accepted = true;
+  if (o.fix && p.factCheck) c.report.fixed = [...p.factCheck.fixed, ...c.report.fixed].slice(-40);
+  p.factCheck = c.report;
+  const of = (id: string) => c.passages.find((q) => q.id === id), only = c.changed.filter((id) => p.scenes.some((s) => s.id === id));
+  p.script.title = of(TITLE)?.text ?? p.script.title; p.script.description = of(DESCRIPTION)?.text ?? p.script.description;
+  if (only.length) {
+    const words = p.scenes.map(({ id, lines, purpose, visual, claims }) => (only.includes(id) ? { id, purpose, visual, lines: of(id)!.lines!, claims: claimsFor(id, c.report) } : { id, lines, purpose, visual, claims }));
+    const why = Object.fromEntries(only.map((id) => [id, `The narration was corrected after a fact-check. Keep the picture as it is, but fit every cue and all on-screen text and values to the new words. ${c.report.fixed.filter((f) => f.id === id).map((f) => f.why).join(' ')}`]));
+    const fresh = await directScenes(p.script, words, p.settings, { only, notes: why, current: Object.fromEntries(p.scenes.map((s) => [s.id, s])), format: p.settings.format }, report);
+    p.scenes = p.scenes.map((s) => fresh.find((f) => f.id === s.id) ?? s);
+    if (only.includes(p.scenes[0].id) && p.script.hooks[p.script.chosenHook]) p.script.hooks[p.script.chosenHook].text = p.scenes[0].lines[0].text;
+    p.status = 'draft'; await ensureVoices(p, report);
+  }
+  writeScriptDoc(p);
+  if (c.changed.length) commitProject(p, `Corrected ${c.changed.length} passage${c.changed.length === 1 ? '' : 's'} after a fact-check`); else saveProject(p);
+  return { project: p, changed: only };
+}
+/** You checked a claim yourself and it is fine. Claims are numbered as listed. */
+export function acceptClaim(p: Project, n: number) {
+  const c = p.factCheck?.claims[n - 1]; if (!c || !needsWork(c)) throw new Error(`There is no open claim ${n}.`);
+  c.accepted = true; saveProject(p); writeScriptDoc(p); return c;
 }
 /** Nudge the narrator's pace, within natural limits, so the video lands near the requested length. */
 async function fitDuration(p: Project, report: Report) {
@@ -85,6 +122,7 @@ export async function produce(p: Project, quality: 'preview' | 'final', report: 
 export function writeScriptDoc(p: Project) {
   const c = p.script, md = [`# ${c.title}`, c.description, `**Big idea:** ${c.bigIdea}`, '## Hooks', ...c.hooks.map((h, i) => `${i + 1}. ${i === c.chosenHook ? '**(used)** ' : ''}*${h.style}*: ${h.text}${h.visual ? ` (${h.visual})` : ''}`), `## Music\n${c.musicMood}. ${c.musicNotes}`, '## Scenes',
     ...p.scenes.flatMap((s, i) => [`### Scene ${i + 1}: ${s.purpose}`, ...s.lines.map((l) => `> **${l.speaker}** (${l.emotion}): ${l.text}`), `**On screen:** ${s.visual}`, `**Background:** ${s.background.type}. **Transition:** ${s.transition}`, ...(s.sfx.length ? [`**Sound effects:** ${s.sfx.map((x) => `${x.sound} at "${x.at}"`).join(', ')}`] : []), `**Animation:** ${s.timeline.map((a) => `${a.at}: ${a.target} ${a.do}${a.to !== undefined ? ` ${a.to}` : ''}${a.into ? ` into ${a.into}` : ''}`).join('; ')}`, ...(s.claims.length ? [`**Facts:** ${s.claims.map((x) => `${x.text} [${x.kind}${x.source ? `, ${x.source}` : ''}]`).join(' ')}`] : [])]),
+    ...(p.factCheck ? ['## Fact-check', `Checked ${p.factCheck.at.slice(0, 10)}${p.factCheck.web ? ' on the web' : ' against your files'}.`, factStatus(p)!.claims.map((x) => `- ${x.id}, **${x.accepted ? `${x.verdict}, accepted by you` : x.verdict}**: ${x.claim}${x.why ? ` ${x.why}` : ''}${x.url ? ` ${x.url}` : ''}`).join('\n'), ...(p.factCheck.fixed.length ? ['### Corrected', p.factCheck.fixed.map((x) => `- ${x.id}: ~~${x.before}~~ ${x.after}`).join('\n')] : [])] : []),
     ...(p.research?.sources.length ? ['## Sources', p.research.sources.map((s) => `- ${s.title} ${s.url}`).join('\n')] : [])];
   fs.writeFileSync(path.join(projectDir(p.id), 'script.md'), md.filter(Boolean).join('\n\n'));
 }

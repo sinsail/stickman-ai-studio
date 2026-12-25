@@ -103,7 +103,8 @@ export const SceneVisual = Scene.omit({ lines: true, purpose: true, claims: true
 
 export const ScriptScene = z.object({
   id: z.string().default(''), purpose: pick(PURPOSES, 'explanation'), lines: z.array(Line).min(1),
-  visual: z.string().default(''), claims: Scene.shape.claims,
+  visual: z.string().default(''),
+  claims: z.array(Scene.shape.claims.unwrap().element.extend({ facts: z.array(z.string()).catch([]).default([]) })).default([]),
 });
 export type ScriptScene = z.infer<typeof ScriptScene>;
 export type SceneVisual = z.infer<typeof SceneVisual>;
@@ -119,11 +120,34 @@ export type ScriptDraft = z.infer<typeof ScriptDraft>;
 
 export const Research = z.object({
   summary: z.string().default(''), coreQuestion: z.string().default(''),
-  facts: z.array(z.object({ text: z.string(), source: opt(z.string()), confidence: pick(['source', 'web', 'general-knowledge'], 'general-knowledge') })).default([]),
+  facts: z.array(z.object({
+    text: z.string(), source: opt(z.string()), confidence: pick(['source', 'web', 'general-knowledge'], 'general-knowledge'),
+    /** The sentence that proves it, and whether the studio found that sentence there itself. */
+    quote: opt(z.string()), confirmed: opt(z.boolean()),
+  })).default([]),
   misconceptions: z.array(z.string()).default([]), analogies: z.array(z.string()).default([]), surprising: z.array(z.string()).default([]),
   sources: z.array(z.object({ title: z.string().default(''), url: z.string().default('') })).default([]),
 });
 export type Research = z.infer<typeof Research>;
+
+export const CheckedClaim = z.object({
+  /** The scene, "title" or "description". */
+  id: z.string(), claim: z.string(),
+  verdict: pick(['supported', 'wrong', 'misleading', 'unverified', 'analogy'], 'unverified'),
+  quote: opt(z.string()), url: opt(z.string()), source: opt(z.string()), why: z.string().nullish().transform((v) => v ?? ''), correction: opt(z.string()),
+  /** quoted: the studio found the quote there. cited: the page would not open for the studio. unmatched: it opened, but the quote was not found word for word. */
+  evidence: z.enum(['quoted', 'cited', 'unmatched', 'none']).default('none'),
+  /** You looked at it and decided it is fine. */
+  accepted: z.boolean().default(false),
+});
+export type CheckedClaim = z.infer<typeof CheckedClaim>;
+export const FactCheck = z.object({
+  at: z.string(), web: z.boolean().default(true), claims: z.array(CheckedClaim).default([]),
+  fixed: z.array(z.object({ id: z.string(), before: z.string(), after: z.string(), why: z.string().default('') })).default([]),
+  /** Which exact words were checked. */
+  keys: z.record(z.string(), z.string()).default({}),
+});
+export type FactCheck = z.infer<typeof FactCheck>;
 
 export const ThumbnailDef = z.object({
   layout: pick(['big-face', 'point', 'versus', 'tiny-vs-huge'], 'big-face').default('big-face'),
@@ -145,7 +169,7 @@ export const Settings = z.object({
   expressiveness: z.number().min(0.4).max(1.8).default(1),
   backgroundDetail: z.enum(['none', 'simple', 'full']).default('full'),
   lineBoil: z.boolean().default(true),
-  voice: z.object({ provider: z.enum(['auto', 'elevenlabs', 'kokoro', 'silent', 'recording']).default('auto'), narrator: z.string().default(''), speed: z.number().min(0.6).max(1.6).default(1) }).default({ provider: 'auto', narrator: '', speed: 1 }),
+  voice: z.object({ provider: z.enum(['auto', 'elevenlabs', 'chatterbox', 'kokoro', 'silent', 'recording']).default('auto'), narrator: z.string().default(''), speed: z.number().min(0.6).max(1.6).default(1) }).default({ provider: 'auto', narrator: '', speed: 1 }),
   audio: z.object({ music: z.number().min(0).max(1).default(0.5), sfx: z.number().min(0).max(1.5).default(0.8), mood: pick(MOODS, 'playful').default('playful') }).default({ music: 0.5, sfx: 0.8, mood: 'playful' }),
 });
 export type Settings = z.infer<typeof Settings>;
@@ -162,6 +186,8 @@ export const ProjectInput = z.object({
   topic: z.string().default(''), url: opt(z.string()), sourceFiles: z.array(z.string()).default([]),
   audience: z.string().default('curious beginners'), duration: z.number().default(60),
   tone: z.string().default('funny, warm, a little dramatic'), complexity: z.enum(['simple', 'medium', 'deep']).default('simple'),
+  /** fix: check the script and correct it before drawing. report: only list problems. */
+  factCheck: z.enum(['fix', 'report', 'off']).default('fix'),
 });
 export type ProjectInput = z.infer<typeof ProjectInput>;
 
@@ -169,7 +195,7 @@ export const Project = z.object({
   id: z.string(), createdAt: z.string(), updatedAt: z.string(),
   status: z.enum(['draft', 'previewed', 'rendered', 'approved']).default('draft'),
   writer: z.string().default('unknown'),
-  input: ProjectInput, settings: Settings, research: Research.optional(),
+  input: ProjectInput, settings: Settings, research: Research.optional(), factCheck: FactCheck.optional(),
   script: ScriptDraft.omit({ scenes: true }),
   scenes: z.array(Scene), voices: z.record(z.string(), VoiceTake).default({}),
   thumbnails: z.array(ThumbnailDef).default([]),

@@ -32,7 +32,7 @@ You can change settings (they affect the whole video) and scenes:
 Rules
 - Touch only the scenes the request is about. A request for the whole video to be "more engaging" or "funnier" means the 3 to 5 scenes where a change helps most, not all of them.
 - "Direction" is concrete: who does what, when, and what the joke or metaphor is.
-- Keep the facts true and the story flowing into the next scene. Lines are written for the ear, spelled as spoken.
+- Keep the facts true. Never add a number, date, name or claim that is neither in the current script nor in the facts listed. Keep the story flowing into the next scene. Lines are written for the ear, spelled as spoken.
 - Use settings only for requests about the look, speed, sound or subtitles of the whole video.
 - A new analogy must fit the video's running thread.
 - Scenes are numbered by position. Always answer with their ids.`;
@@ -43,7 +43,7 @@ export async function editProject(before: Project, request: string, report: Repo
   if (quick) { quick.apply(p.settings); p.settings = Settings.parse(p.settings); return done(p, before, quick.say, request); }
   if (brain() === 'offline') throw new Error('That edit needs Claude. Without it you can change subtitles, music, sound effects, voice speed, animation speed, expressiveness, backgrounds and style for the whole video.');
   report({ stage: 'edit', message: 'Working out which scenes to change' });
-  const plan = await askJson(Plan, { system: SYSTEM, prompt: `${describe(p)}\n\nREQUEST FROM THE CREATOR\n${request}\n\nCurrent settings: ${JSON.stringify(p.settings)}\nSettings you may change: subtitles.show, subtitles.scale (0.5-2.2), tempo (animation speed 0.5-2), expressiveness (0.4-1.8), backgroundDetail (none, simple, full), style (classic, notebook, pastel, bold), voice.speed (0.6-1.6), audio.music (0-1), audio.sfx (0-1.5), audio.mood (${MOODS.join(', ')})\nSpeakers: narrator, ${Object.keys(CAST).join(', ')}. Emotions: ${EMOTIONS.join(', ')}. Purposes: ${PURPOSES.join(', ')}\nJSON shape: {"summary": "one or two plain sentences telling the creator what changes", "settings": {}, "ops": [{"op": "", "id": "", "after": "", "purpose": "", "lines": [{"speaker": "narrator", "text": "", "emotion": "", "pause": 0}], "direction": ""}]}. Leave out fields you do not need.`, effort: 'medium' }, (v) => check(v, p));
+  const plan = await askJson(Plan, { system: SYSTEM, prompt: `${describe(p)}\n${p.research?.facts.length ? `\nFACTS YOU MAY USE\n${p.research.facts.map((f) => `- ${f.text}`).join('\n')}\n` : ''}\nREQUEST FROM THE CREATOR\n${request}\n\nCurrent settings: ${JSON.stringify(p.settings)}\nSettings you may change: subtitles.show, subtitles.scale (0.5-2.2), tempo (animation speed 0.5-2), expressiveness (0.4-1.8), backgroundDetail (none, simple, full), style (classic, notebook, pastel, bold), voice.speed (0.6-1.6), audio.music (0-1), audio.sfx (0-1.5), audio.mood (${MOODS.join(', ')})\nSpeakers: narrator, ${Object.keys(CAST).join(', ')}. Emotions: ${EMOTIONS.join(', ')}. Purposes: ${PURPOSES.join(', ')}\nJSON shape: {"summary": "one or two plain sentences telling the creator what changes", "settings": {}, "ops": [{"op": "", "id": "", "after": "", "purpose": "", "lines": [{"speaker": "narrator", "text": "", "emotion": "", "pause": 0}], "direction": ""}]}. Leave out fields you do not need.`, effort: 'medium' }, (v) => check(v, p));
   await applyPlan(p, plan, report);
   return done(p, before, plan.summary, request);
 }
@@ -77,7 +77,7 @@ async function applyPlan(p: Project, plan: Plan, report: Report) {
     if (o.op === 'delete') { if (words.length > 1 && i >= 0) words.splice(i, 1); }
     else if (o.op === 'move') { if (i >= 0 && o.after !== o.id) place(words.splice(i, 1)[0], o.after); }
     else if (o.op === 'insert') { const id = `s${String(++n).padStart(2, '0')}`; place({ id, purpose: o.purpose ?? 'interrupt', lines: o.lines!, visual: o.direction, claims: [] }, o.after); notes[id] = o.direction || 'New scene.'; }
-    else if (i >= 0) { if (o.op === 'rewrite') words[i] = { ...words[i], lines: o.lines!, visual: o.direction || words[i].visual }; notes[o.id!] = [notes[o.id!], o.direction].filter(Boolean).join(' ') || 'Match the new words.'; }
+    else if (i >= 0) { if (o.op === 'rewrite') words[i] = { ...words[i], lines: o.lines!, visual: o.direction || words[i].visual, claims: [] }; notes[o.id!] = [notes[o.id!], o.direction].filter(Boolean).join(' ') || 'Match the new words.'; }
   }
   const only = Object.keys(notes).filter((id) => words.some((w) => w.id === id));
   const fresh = only.length ? await directScenes(p.script, words, p.settings, { only, notes, current, format: p.settings.format }, report) : [];
