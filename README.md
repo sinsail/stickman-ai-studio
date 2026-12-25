@@ -140,6 +140,10 @@ npm test
 npm run typecheck
 ```
 
+## Before you publish
+
+Go through [the publishing rules](PUBLISHING.md) for every video: AI disclosure, watermarks, voice licenses, plagiarism and YouTube policies.
+
 ## Good to know
 
 - Read `script.md` before you publish. Facts are labelled by where they came from, but nobody has checked them for you.
