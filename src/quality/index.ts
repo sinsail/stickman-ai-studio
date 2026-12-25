@@ -5,6 +5,7 @@ import { CAST, TRANSITIONS } from '../core/catalog';
 import type { Report } from '../core/progress';
 import { DIMENSIONS, sceneText, type Project } from '../core/schema';
 import { projectDir, writeJson } from '../core/store';
+import { factStatus } from '../factcheck';
 import { normWord, tokenize } from '../animation-engine/cues';
 import { resolveVideo, TRANSITION_SECONDS } from '../animation-engine/resolve';
 import { loudness } from '../audio/mix';
@@ -46,8 +47,12 @@ export async function checkProject(p: Project, report: Report, o: { listen?: boo
   add('Missing assets', [...p.scenes.flatMap((s) => sceneProblems(s).filter((m) => /does not exist|has no shapes|not defined/.test(m))), ...p.scenes.flatMap((s, i) => { const f = p.voices[s.id]?.file; return f && !fs.existsSync(projectDir(p.id, f)) ? [`${num(i)} audio file is missing`] : []; })], 'every prop, background and sound exists', 'fail');
   add('Animation cues', v.scenes.flatMap((R, i) => R.unmatchedCues.map((c) => `${num(i)}: "${c}" is not spoken, so its timing is a guess`)), 'every beat is pinned to a spoken word');
   add('Transitions', p.scenes.flatMap((s, i) => [...((TRANSITIONS as readonly string[]).includes(s.transition) ? [] : [`${num(i)}: unknown transition`]), ...(v.scenes[i].duration < TRANSITION_SECONDS * 3 ? [`${num(i)} is too short for its transition`] : [])]), 'all valid');
-  const claims = p.scenes.flatMap((s) => s.claims), count = (k: string) => claims.filter((c) => c.kind === k).length, unsourced = claims.filter((c) => c.kind === 'verified' && !c.source).length;
-  checks.push({ name: 'Facts', status: unsourced ? 'warn' : 'pass', detail: `${count('verified')} from sources, ${count('general-knowledge')} general knowledge (check these yourself), ${count('analogy')} analogies${unsourced ? `; ${unsourced} marked verified without a source` : ''}` });
+  const facts = factStatus(p), at = (id: string) => { const i = p.scenes.findIndex((q) => q.id === id); return i < 0 ? `the ${id}` : num(i); };
+  if (!facts) checks.push({ name: 'Facts', status: 'warn', detail: 'Nobody has checked the facts in this script yet. Run: npm run factcheck' });
+  else {
+    const open = [...facts.open.map((c) => `${at(c.id)}: ${c.claim} (${c.verdict})`), ...(facts.stale.length ? [`changed since the check: ${facts.stale.map(at).join(', ')}`] : [])];
+    add('Facts', open, `${facts.claims.length} claims checked, ${facts.supported} supported by a source, ${facts.claims.filter((c) => c.evidence === 'quoted').length} with the quote confirmed`, facts.wrong.length ? 'fail' : 'warn');
+  }
 
   if (!silent && hasModel('whisper') && o.listen !== false) {
     const bad: string[] = []; let hit = 0, total = 0;

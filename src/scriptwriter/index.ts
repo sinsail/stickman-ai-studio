@@ -34,23 +34,33 @@ ${cast}
 Use a cast line when it gets a laugh or asks what the viewer is thinking. Usually 2-5 per minute, always short.
 
 TRUTH
-- Use the research. Do not add statistics that are not in it.
-- For each scene list its claims: "verified" (stated by a source, name it), "general-knowledge", or "analogy" (a comparison that simplifies). If an analogy breaks down somewhere important, let a line admit it.
+- Every number, date, name, quotation, record ("first", "biggest") and cause must come from the numbered facts. If the facts do not say it, the script does not say it. When you want a detail you do not have, write the line without it.
+- Say it no more strongly than the fact does. "Can" does not become "will", "some" does not become "most", "linked to" does not become "causes".
+- Lean on facts marked "confirmed". Use "general knowledge" facts only for things that are widely known.
+- Jokes and story events may be invented, but must not sound like facts about the real world.
+- For each scene list its claims, with the numbers of the facts each one rests on, such as ["F3"]: "verified" (stated by a sourced fact), "general-knowledge", or "analogy" (a comparison that simplifies). If an analogy breaks down somewhere important, let a line admit it.
 
 VISUALS
 "visual" is one or two sentences telling the animator what happens on screen: who does what, what changes, what the joke is. Think action, not illustration. Something must move, break, transform or go wrong. Text on screen is seasoning.`;
 
-const SCENE_SHAPE = `{"purpose": "hook|setup|curiosity|story|explanation|interrupt|payoff|ending", "lines": [{"speaker": "narrator or a cast id", "text": "", "emotion": "${EMOTIONS.join('|')}", "pause": 0}], "visual": "", "claims": [{"text": "", "kind": "verified|general-knowledge|analogy", "source": ""}]}`;
-const factSheet = (r: Research) => `RESEARCH\nCore question: ${r.coreQuestion}\n${r.summary}\nFacts:\n${r.facts.map((f) => `- [${f.confidence}${f.source ? `: ${f.source}` : ''}] ${f.text}`).join('\n')}\nMisconceptions:\n${r.misconceptions.map((x) => `- ${x}`).join('\n')}\nPossible analogies:\n${r.analogies.map((x) => `- ${x}`).join('\n')}\nSurprising:\n${r.surprising.map((x) => `- ${x}`).join('\n')}`;
+const SCENE_SHAPE = `{"purpose": "hook|setup|curiosity|story|explanation|interrupt|payoff|ending", "lines": [{"speaker": "narrator or a cast id", "text": "", "emotion": "${EMOTIONS.join('|')}", "pause": 0}], "visual": "", "claims": [{"text": "", "kind": "verified|general-knowledge|analogy", "facts": ["F1"]}]}`;
+const factSheet = (r: Research) => `RESEARCH\nCore question: ${r.coreQuestion}\n${r.summary}\nFacts:\n${r.facts.map((f, i) => `F${i + 1} [${f.confirmed ? 'confirmed, ' : ''}${f.confidence === 'general-knowledge' ? 'general knowledge' : f.confidence}${f.source ? `: ${f.source}` : ''}] ${f.text}`).join('\n')}\nMisconceptions:\n${r.misconceptions.map((x) => `- ${x}`).join('\n')}\nPossible analogies:\n${r.analogies.map((x) => `- ${x}`).join('\n')}\nSurprising:\n${r.surprising.map((x) => `- ${x}`).join('\n')}`;
 const formatNote = (s: Settings, d: number) => (s.format === 'short' ? `YouTube Short, ${d} seconds, vertical. Relentless pace: a new picture every 4-7 seconds.` : `YouTube video, ${d >= 60 ? `${d / 60} minutes` : `${d} seconds`}, widescreen. Give the big ideas room, but change the picture every 6-12 seconds.`);
 const budget = (p: Plan) => `Total narration: about ${p.words} words (${Math.round(p.words * 0.93)}-${Math.round(p.words * 1.07)}), across ${p.scenes[0]}-${p.scenes[1]} scenes of ${p.wordsPerScene[0]}-${p.wordsPerScene[1]} words. Re-hook the viewer at least every ${p.reHookEvery}. "pause" is extra silence after a line in seconds, for comic timing or weight; usually 0, up to 0.8.`;
 const HEAD = `"title": "under 60 characters, curiosity without lying", "altTitles": ["", ""], "bigIdea": "the takeaway in one sentence", "hooks": [{"style": "e.g. shocking claim", "text": "", "visual": ""}, 3 in total, each a different style], "chosenHook": 0, "musicMood": "${MOODS.join('|')}", "musicNotes": "", "description": "YouTube description, 2-3 sentences", "tags": [""]`;
+
+/** "Verified" is earned by pointing at a sourced fact. The source is copied from that fact, never taken from the writer's word. */
+export const ground = (scenes: ScriptScene[], r: Research): ScriptScene[] => scenes.map((s) => ({ ...s, claims: s.claims.map((c) => {
+  if (c.kind === 'analogy') return { ...c, source: undefined };
+  const f = c.facts.map((k) => r.facts[Number(k.replace(/\D/g, '')) - 1]).find((x) => x?.source && x.confidence !== 'general-knowledge');
+  return { ...c, kind: f ? 'verified' as const : 'general-knowledge' as const, source: f?.source };
+}) }));
 
 export async function writeScript(input: ProjectInput, settings: Settings, r: Research, report: Report): Promise<ScriptDraft> {
   const plan = planFor(input.duration, settings.format), brief = `${TONE(input)}\nFormat: ${formatNote(settings, input.duration)}\n\n${factSheet(r)}`;
   if (plan.chapters === 1) {
     report({ stage: 'script', message: 'Writing hooks and narration' });
-    return askJson(ScriptDraft, { system: SYSTEM, effort: 'high', prompt: `${brief}\n\n${budget(plan)}\nWrite three hooks, choose the strongest, and open scene 1 with it.\nJSON shape: {${HEAD}, "scenes": [${SCENE_SHAPE}]}` }, (s) => lintScript(s, plan));
+    return askJson(ScriptDraft, { system: SYSTEM, effort: 'high', prompt: `${brief}\n\n${budget(plan)}\nWrite three hooks, choose the strongest, and open scene 1 with it.\nJSON shape: {${HEAD}, "scenes": [${SCENE_SHAPE}]}` }, (s) => lintScript(s, plan)).then((s) => ({ ...s, scenes: ground(s.scenes, r) }));
   }
   // Long videos: outline first, then one chapter at a time so the detail holds up to the end.
   report({ stage: 'script', message: `Outlining ${plan.chapters} chapters` });
@@ -67,7 +77,7 @@ export async function writeScript(input: ProjectInput, settings: Settings, r: Re
     }, (v) => { const n = countWords({ scenes: v.scenes }); return n < cp.words * 0.8 || n > cp.words * 1.22 ? [`This chapter is ${n} words; it must be about ${cp.words}.`] : []; });
     scenes.push(...ch.scenes);
   }
-  return ScriptDraft.parse({ ...o, scenes });
+  return ScriptDraft.parse({ ...o, scenes: ground(scenes, r) });
 }
 
 export async function writeThumbnails(title: string, bigIdea: string, hook: string, props: string): Promise<ThumbnailDef[]> {

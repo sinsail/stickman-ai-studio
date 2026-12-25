@@ -19,7 +19,7 @@ export function brain(): Brain {
   if (want === 'claude-code') throw new Error('STUDIO_LLM=claude-code, but the "claude" command was not found.');
   return 'offline';
 }
-export interface Ask { system: string; prompt: string; web?: boolean; effort?: 'low' | 'medium' | 'high'; onText?: (chars: number) => void }
+export interface Ask { system: string; prompt: string; web?: boolean; /** Most web searches in one request. */ searches?: number; effort?: 'low' | 'medium' | 'high'; onText?: (chars: number) => void }
 
 let client: Anthropic | null = null;
 async function viaApi(a: Ask): Promise<string> {
@@ -32,7 +32,7 @@ async function viaApi(a: Ask): Promise<string> {
       output_config: { effort: a.effort ?? config.llm.effort },
       // A declined request is retried on a fallback model inside the same call.
       betas: ['server-side-fallback-2026-07-01'], fallbacks: 'default',
-      ...(a.web ? { tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: 6 }, { type: 'web_fetch_20260318', name: 'web_fetch', max_uses: 4 }] } : {}),
+      ...(a.web ? { tools: [{ type: 'web_search_20260318', name: 'web_search', max_uses: a.searches ?? 6 }, { type: 'web_fetch_20260318', name: 'web_fetch', max_uses: a.searches ?? 4 }] } : {}),
     } as Anthropic.Beta.MessageCreateParamsStreaming);
     let n = 0; stream.on('text', (d) => { n += d.length; a.onText?.(n); });
     const m = await stream.finalMessage().catch((e: unknown) => {

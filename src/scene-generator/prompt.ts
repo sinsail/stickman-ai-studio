@@ -48,6 +48,7 @@ ${list(DIAGRAM_TYPES)}
 Areas: left, right, center, full. Each item can have its own "at" cue so it appears when it is mentioned. At most 6 items, labels of 1 to 3 words.
 Diagram actions:
 ${list(DIAGRAM_ACTIONS)}
+Facts: on-screen words and chart values may only repeat what the narration says. Never add a number, date, name or statistic the narration does not give. When a chart needs values the narration does not give, use a type without values.
 
 CAMERA (target = "camera")
 ${list(CAMERA_ACTIONS)}

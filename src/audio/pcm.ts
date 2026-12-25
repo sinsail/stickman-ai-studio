@@ -44,3 +44,14 @@ export function bounds(x: Float32Array, rate: number, db = -44): [number, number
   return a >= b ? [0, x.length] : [a, b];
 }
 export const rmsOf = (x: Float32Array) => { let s = 0; for (let i = 0; i < x.length; i++) s += x[i] * x[i]; return Math.sqrt(s / Math.max(1, x.length)); };
+/** Change the speed and keep the pitch. */
+export function stretch(x: Float32Array, speed: number, rate = SR): Promise<Float32Array> {
+  if (Math.abs(speed - 1) < 0.005) return Promise.resolve(x);
+  return new Promise((res, rej) => {
+    const c = spawn('ffmpeg', ['-hide_banner', '-nostdin', '-loglevel', 'error', '-f', 'f32le', '-ar', String(rate), '-ac', '1', '-i', 'pipe:0', '-af', `atempo=${Math.min(2, Math.max(0.5, speed)).toFixed(4)}`, '-f', 'f32le', 'pipe:1']);
+    const parts: Buffer[] = []; let err = '';
+    c.stdout.on('data', (d) => parts.push(d)); c.stderr.on('data', (d) => (err += d)); c.on('error', rej); c.stdin.on('error', () => { /* reported by close */ });
+    c.on('close', (code) => { if (code) return rej(new Error(`FFmpeg could not change the speed: ${err.trim()}`)); const b = Buffer.concat(parts); res(new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength - (b.byteLength % 4)))); });
+    c.stdin.end(Buffer.from(x.buffer, x.byteOffset, x.byteLength));
+  });
+}
