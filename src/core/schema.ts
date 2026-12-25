@@ -196,6 +196,8 @@ export const Project = z.object({
   status: z.enum(['draft', 'previewed', 'rendered', 'approved']).default('draft'),
   writer: z.string().default('unknown'),
   input: ProjectInput, settings: Settings, research: Research.optional(), factCheck: FactCheck.optional(),
+  /** When a person last approved this video, and the rules they confirmed. */
+  approval: z.object({ at: z.string(), rules: z.array(z.string()) }).optional(),
   script: ScriptDraft.omit({ scenes: true }),
   scenes: z.array(Scene), voices: z.record(z.string(), VoiceTake).default({}),
   thumbnails: z.array(ThumbnailDef).default([]),

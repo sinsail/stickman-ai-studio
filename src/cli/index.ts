@@ -8,8 +8,9 @@ import { config } from '../core/config';
 import type { Progress, Report } from '../core/progress';
 import type { Project } from '../core/schema';
 import { commitProject, currentProjectId, history, listProjects, loadProject, projectDir, redo, restore, saveProject, undo } from '../core/store';
+import { publishingRules } from '../core/publishing';
 import { resolveVideo } from '../animation-engine/resolve';
-import { approve, renderScene } from '../render';
+import { approve, isCurrent, renderScene } from '../render';
 import { closeBrowser } from '../render/engine';
 import { findBrowser } from '../render/browser';
 import { acceptClaim, createProject, factCheck, produce, sampleProject, thumbnails, writeScriptDoc } from '../studio';
@@ -28,7 +29,7 @@ const { values: o, positionals } = parseArgs({
     topic: { type: 'string', short: 't' }, url: { type: 'string', short: 'u' }, source: { type: 'string', short: 's', multiple: true }, audience: { type: 'string' }, duration: { type: 'string', short: 'd' }, format: { type: 'string', short: 'f' },
     tone: { type: 'string' }, complexity: { type: 'string' }, style: { type: 'string' }, voice: { type: 'string' }, provider: { type: 'string' }, project: { type: 'string', short: 'p' }, id: { type: 'string' }, regenerate: { type: 'boolean' }, instruction: { type: 'string', short: 'i' },
     final: { type: 'boolean' }, 'no-render': { type: 'boolean' }, sample: { type: 'boolean' }, new: { type: 'boolean' }, file: { type: 'string' }, clear: { type: 'boolean' }, help: { type: 'boolean', short: 'h' }, 'no-listen': { type: 'boolean' },
-    'fact-check': { type: 'string' }, fix: { type: 'boolean' }, accept: { type: 'string' }, model: { type: 'string' }, name: { type: 'string' },
+    'fact-check': { type: 'string' }, 'rules-checked': { type: 'boolean' }, fix: { type: 'boolean' }, accept: { type: 'string' }, model: { type: 'string' }, name: { type: 'string' },
   },
 });
 const [cmd = 'help', ...rest] = positionals, words = rest.join(' ').trim();
@@ -59,6 +60,22 @@ async function finish(p: Project, q: 'preview' | 'final') {
   say(`\n${c.bold(q === 'final' ? 'Final video' : 'Preview')}  ${rel(r.file)}`);
   if (q === 'final') say(r.qc.ok ? `Watch it, then ${c.cyan('npm run approve')} to copy it to renders/. Nothing is published for you.` : c.red('Fix the failed checks before approving.'));
   else say(`Change it: ${c.cyan('npm run edit -- "Make the opening more dramatic"')}\nFinish it: ${c.cyan('npm run render')}`);
+}
+/** Ask about each rule in PUBLISHING.md. Stops at the first one that is not true yet. */
+async function confirmRules(): Promise<string[]> {
+  const rules = publishingRules(); if (o['rules-checked']) return rules.map((r) => r.id);
+  const list = () => rules.map((r) => `  - ${r.title} ${r.text}`).join('\n');
+  if (!tty || !process.stdin.isTTY) throw new Error(`Go through the publishing rules first:\n${list()}\nWhen all of them are true: npm run approve -- --rules-checked`);
+  const { createInterface } = await import('node:readline/promises'), rl = createInterface({ input: process.stdin, output: process.stdout }), ok: string[] = [];
+  say(`${c.bold('Before you approve')}  ${rules.length} rules from PUBLISHING.md. Answer y when it is true or does not apply.`);
+  try {
+    for (const [i, r] of rules.entries()) {
+      say(`\n${c.dim(`${i + 1}/${rules.length}`)} ${c.bold(r.title)} ${r.text}`);
+      if (!/^y(es)?$/i.test((await rl.question('y/n: ')).trim())) throw new Error(`Not approved. Sort this out first: ${r.title}`);
+      ok.push(r.id);
+    }
+  } finally { rl.close(); }
+  return ok;
 }
 function showFacts(p: Project) {
   const f = factStatus(p); if (!f) return;
@@ -161,7 +178,7 @@ async function main() {
       return say(`Voice "${id}" is ready. Use it: ${c.cyan(`npm run video -- --topic "..." --voice ${id}`)}\nOnly copy your own voice, or one you have permission to use.${chatterboxModel() ? '' : '\nIt needs Chatterbox: npm run setup:chatterbox'}`);
     }
     case 'setup-chatterbox': await setupChatterbox(report, one('model', o.model, Object.keys(CHATTERBOX) as (keyof typeof CHATTERBOX)[])); return doctor();
-    case 'approve': return say(`Approved. Your video: ${rel(approve(project()))}\nNothing was uploaded; publishing is up to you.`);
+    case 'approve': { const p = project(); return say(`Approved. Your video: ${rel(approve(p, isCurrent(p, 'final') ? await confirmRules() : []))}\nNothing was uploaded; publishing is up to you.`); }
     case 'voice': {
       const p = project(), id = o.id ? pick(p, o.id).id : undefined;
       if (o.clear) { for (const k of Object.keys(p.voices)) if ((!id || k === id) && p.voices[k].provider === 'recording') delete p.voices[k]; await ensureVoices(p, report); commitProject(p, 'Back to the generated voice'); return say('Using the generated voice again.'); }

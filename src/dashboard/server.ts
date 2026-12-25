@@ -6,6 +6,7 @@ import multer from 'multer';
 import * as esbuild from 'esbuild';
 import { config, p as root } from '../core/config';
 import type { Progress } from '../core/progress';
+import { publishingRules } from '../core/publishing';
 import { ProjectInput, Settings, type Project } from '../core/schema';
 import { commitProject, history, listProjects, loadProject, projectDir, redo, restore, undo } from '../core/store';
 import { mixAudio } from '../audio/mix';
@@ -51,7 +52,7 @@ const P = (q: Request) => loadProject(String(q.params.id));
 const view = (p: Project) => {
   const qf = projectDir(p.id, 'quality.json'), dir = projectDir(p.id, 'thumbnails'), info = (q: Quality) => { const f = videoFile(p, q); return fs.existsSync(f) ? { url: `/api/projects/${p.id}/file/${path.basename(f)}?v=${Math.round(fs.statSync(f).mtimeMs)}`, current: isCurrent(p, q), mb: Math.round(fs.statSync(f).size / 1e5) / 10 } : null; };
   const h = history(p.id);
-  return { project: p, facts: factStatus(p), history: h, canRedo: h.entries.some((e, i) => (e.from ?? h.entries[i - 1]?.version) === h.cursor && e.version !== h.cursor), preview: info('preview'), final: info('final'), qc: fs.existsSync(qf) ? JSON.parse(fs.readFileSync(qf, 'utf8')) : null, thumbs: fs.existsSync(dir) ? fs.readdirSync(dir).sort().map((f) => `/api/projects/${p.id}/file/thumbnails/${f}?v=${Math.round(fs.statSync(path.join(dir, f)).mtimeMs)}`) : [], exported: fs.existsSync(path.join(config.renders, `${p.id}-${p.settings.format}.mp4`)) };
+  return { project: p, rules: publishingRules(), facts: factStatus(p), history: h, canRedo: h.entries.some((e, i) => (e.from ?? h.entries[i - 1]?.version) === h.cursor && e.version !== h.cursor), preview: info('preview'), final: info('final'), qc: fs.existsSync(qf) ? JSON.parse(fs.readFileSync(qf, 'utf8')) : null, thumbs: fs.existsSync(dir) ? fs.readdirSync(dir).sort().map((f) => `/api/projects/${p.id}/file/thumbnails/${f}?v=${Math.round(fs.statSync(path.join(dir, f)).mtimeMs)}`) : [], exported: fs.existsSync(path.join(config.renders, `${p.id}-${p.settings.format}.mp4`)) };
 };
 
 app.get('/api/status', (_q, r) => void r.json({ brain: brain(), model: config.llm.model, elevenlabs: Boolean(config.elevenlabs.key), kokoro: hasModel('kokoro'), chatterbox: chatterboxModel(), ownVoices: ownVoices(), align: hasModel('align'), voices: narratorChoices().kokoro, sample: fs.existsSync(root('templates/sample.json')) }));
@@ -94,7 +95,7 @@ app.delete('/api/projects/:id/recording', wrap((q, r) => { const p = P(q); start
 app.post('/api/projects/:id/facts', wrap((q, r) => { const p = P(q), fix = Boolean(q.body.fix); start(r, fix ? 'Correcting the script' : 'Checking the facts', p.id, async (report) => { const e = await factCheck(p, report, { fix }), open = factStatus(e.project)!.open.length; return { changed: e.changed, message: open ? `${open} claim${open === 1 ? '' : 's'} need your eye.` : 'No open problems in the facts.' }; }); }));
 app.post('/api/projects/:id/facts/:n/accept', wrap((q, r) => { if (job?.state === 'running') return r.status(409).json({ error: 'Wait for the current job to finish.' }); acceptClaim(P(q), Number(q.params.n)); r.json({ ok: true }); }));
 app.post('/api/voices', upload.single('file'), wrap(async (q, r) => { if (!q.file) throw new Error('Choose an audio file.'); try { if (q.body.allowed !== 'yes') throw new Error('Confirm that this is your voice, or that you have permission to use it.'); r.json({ id: await addVoice(q.file.path, String(q.body.name ?? '')) }); } finally { fs.rmSync(q.file.path, { force: true }); } }));
-app.post('/api/projects/:id/approve', wrap((q, r) => { const p = P(q), qf = projectDir(p.id, 'quality.json'); if (fs.existsSync(qf) && JSON.parse(fs.readFileSync(qf, 'utf8')).ok === false) throw new Error('Some checks failed. Fix them and render again before approving.'); r.json({ file: approve(p) }); }));
+app.post('/api/projects/:id/approve', wrap((q, r) => { const p = P(q), qf = projectDir(p.id, 'quality.json'); if (fs.existsSync(qf) && JSON.parse(fs.readFileSync(qf, 'utf8')).ok === false) throw new Error('Some checks failed. Fix them and render again before approving.'); r.json({ file: approve(p, Array.isArray(q.body.rules) ? q.body.rules.map(String) : []) }); }));
 
 app.use('/fonts', express.static(root('assets/fonts')));
 app.use('/build', express.static(path.join(config.cache, 'web')));

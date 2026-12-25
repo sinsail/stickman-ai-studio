@@ -83,7 +83,7 @@ Open http://localhost:4321. Enter a topic, link or files, choose format and leng
 | `npm run factcheck` | Check every claim (`-- --fix` corrects mistakes, `-- --accept 3` marks claim 3 as fine) |
 | `npm run voice:add -- --file me.wav --name sam` | Copy a voice with Chatterbox |
 | `npm run qc` | Quality check |
-| `npm run approve` | Copy the finished video to `renders/` |
+| `npm run approve` | Go through the publishing rules, then copy the finished video to `renders/` |
 | `npm run undo` / `redo` / `history` / `restore -- 3` | Every change is a version |
 | `npm run projects` | List projects. Add `--project <id>` to any command |
 
@@ -182,7 +182,7 @@ npm run typecheck
 
 ## Before you publish
 
-Go through [the publishing rules](PUBLISHING.md) for every video: AI disclosure, watermarks, voice licenses, plagiarism and YouTube policies.
+Go through [the publishing rules](PUBLISHING.md) for every video: AI disclosure, watermarks, voice licenses, plagiarism and YouTube policies. The studio asks you to confirm each one before it approves a video, and it reads the list from that file, so you can edit the rules there. From a script, use `npm run approve -- --rules-checked` once you have gone through them.
 
 ## Good to know
 

@@ -104,3 +104,13 @@ test('changing speed keeps the pitch', async () => {
   const x = Float32Array.from({ length: SR * 2 }, (_, i) => Math.sin((i / SR) * 220 * 2 * Math.PI) * 0.4), y = await stretch(x, 1.25), hz = (v: Float32Array) => { let n = 0; for (let i = 1; i < v.length; i++) if (v[i - 1] < 0 && v[i] >= 0) n++; return n / (v.length / SR); };
   assert.ok(Math.abs(y.length / x.length - 0.8) < 0.03); assert.ok(Math.abs(hz(y) - 220) < 6);
 });
+
+test('approval needs every rule in PUBLISHING.md, and remembers what was confirmed', async () => {
+  const { parseRules, publishingRules } = await import('../src/core/publishing'), { aiLabel, approve, contentKey, videoFile } = await import('../src/render'), { config } = await import('../src/core/config');
+  config.renders = path.join(tmp, 'renders');
+  assert.deepEqual(parseRules('# A\n- [ ] **One.** x\n  more\n\n- plain\n## B\n- [x] **One.** y\r\n- [ ] no title'), [{ id: 'one', group: 'A', title: 'One.', text: 'x more' }, { id: 'one-2', group: 'B', title: 'One.', text: 'y' }, { id: 'no-title', group: 'B', title: 'no title', text: '' }]);
+  const rules = publishingRules(), all = rules.map((r) => r.id); assert.ok(rules.length >= 16); assert.ok(['Metadata', 'Watermark', 'Voice', 'Fair use', 'Digital'].every((w) => rules.some((r) => r.title.includes(w))));
+  const p = Project.parse({ ...project(), id: 'approve' }), f = videoFile(p, 'final'); fs.mkdirSync(path.dirname(f), { recursive: true }); fs.writeFileSync(f, 'video'); fs.writeFileSync(f.replace('.mp4', '.key'), contentKey(p));
+  assert.throws(() => approve(p, []), /every publishing rule/); assert.throws(() => approve(p, all.slice(1)), /Metadata scan/); assert.notEqual(p.status, 'approved');
+  assert.ok(fs.existsSync(approve(p, all))); assert.equal(p.approval?.rules.length, rules.length); assert.match(aiLabel(p), /AI-generated/);
+});
