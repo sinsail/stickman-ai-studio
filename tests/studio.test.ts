@@ -142,6 +142,25 @@ test('projects can be renamed, copied, deleted and brought back', async () => {
   assert.equal((await call('POST', '/api/untrash', { name: trashed })).id, copy.id);
   assert.equal((await call<any[]>('GET', '/api/projects')).length, 2);
 });
+test('the last message of a burst reaches the page', async () => {
+  const page = await fetch(`${base}/api/events`),
+    reader = page.body!.getReader();
+  let done = () => {};
+  jobs.start('Burst', undefined, async (report) => {
+    for (const message of ['one', 'two', 'three']) report({ stage: message, message });
+    await new Promise<void>((r) => (done = r));
+  });
+  let seen = '';
+  while (!seen.includes('three')) {
+    const next = await Promise.race([reader.read(), new Promise<null>((r) => setTimeout(r, 2000, null))]);
+    assert.ok(next && !next.done, 'the page never heard about the last step');
+    seen += new TextDecoder().decode(next.value);
+  }
+  assert.ok(jobs.running);
+  done();
+  await finished();
+  await reader.cancel();
+});
 test('settings are checked, and other web sites are refused', async () => {
   const bad = await call('POST', `/api/projects/${id}/settings`, { tempo: 99 });
   assert.equal(bad.code, 400);

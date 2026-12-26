@@ -70,12 +70,14 @@ export class JobRunner {
     });
   }
   private frame = () => `data: ${JSON.stringify(this.current)}\n\n`;
+  private pending: NodeJS.Timeout | null = null;
   private send() {
+    if (this.pending) clearTimeout(this.pending);
+    this.pending = null;
     for (const c of this.clients) c.write(this.frame());
   }
   /** Percentages of one step replace each other; everything else is a new line. */
   private reporter(job: Job): Report {
-    let last = 0;
     return (p) => {
       const previous = job.log.at(-1),
         entry = { ...p, t: Date.now() },
@@ -87,10 +89,8 @@ export class JobRunner {
           !previous.level;
       if (sameStep) job.log[job.log.length - 1] = entry;
       else job.log.push(entry);
-      if (Date.now() - last > 120 || p.level) {
-        last = Date.now();
-        this.send();
-      }
+      // Bursts are grouped, and the newest line always gets sent.
+      this.pending ??= setTimeout(() => this.send(), 100);
     };
   }
 }
