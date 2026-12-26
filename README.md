@@ -9,7 +9,7 @@ Type a topic and get a finished stickman explainer video: script, voice, animati
 Open **Command Prompt**, paste this one line and press Enter:
 
 ```bat
-winget install -e --id Git.Git --accept-source-agreements --accept-package-agreements & set "PATH=%PATH%;%ProgramFiles%\Git\cmd" & cd /d "%USERPROFILE%" & (git -C stickman-ai-studio pull --ff-only || git clone https://github.com/sinsail/stickman-ai-studio.git) & stickman-ai-studio\install.bat
+winget install -e --id Git.Git --accept-source-agreements --accept-package-agreements & set "PATH=%PATH%;%ProgramFiles%\Git\cmd" & cd /d "%USERPROFILE%" & (git -C stickman-ai-studio checkout -q package-lock.json & git -C stickman-ai-studio pull --ff-only || git clone https://github.com/sinsail/stickman-ai-studio.git) & stickman-ai-studio\install.bat
 ```
 
 It installs Git, Node.js, FFmpeg, Claude Code, the free voices and voice copying, signs you in to Claude, and opens the studio. It needs about 3 GB of free space and takes a while. If Windows asks for permission, say yes. You can run the same line again to update, or to carry on if it stopped.
@@ -58,7 +58,7 @@ Other useful commands, in the same folder:
 |---|---|
 | Start the app | `npm start` |
 | Open it again after closing the browser tab | Go to `localhost:4321` |
-| Update to the newest version | `git pull`, then `npm install` |
+| Update to the newest version | Paste the install line again, or `git pull` and `npm install` |
 | See what is missing or not working | `npm run doctor` |
 | Install voices that are missing | `npm run setup -- --all` |
 | Fix “another program is using port 4321” | Put `PORT=4400` in the `.env` file and start again |
