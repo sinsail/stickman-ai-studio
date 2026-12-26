@@ -2,6 +2,7 @@ node_modules
 models
 projects
 renders
+my-style
 .cache
 package-lock.json
 templates

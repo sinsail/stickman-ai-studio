@@ -104,6 +104,9 @@ export function renameProject(id: string, title: string) {
   const p = loadProject(id),
     name = title.replace(/\s+/g, ' ').trim().slice(0, 120);
   if (!name) throw new Error('Give the video a title.');
+  // Picking a suggested title puts the old one back among the suggestions.
+  if (p.script.altTitles.includes(name))
+    p.script.altTitles = p.script.altTitles.map((t) => (t === name ? p.script.title : t));
   p.script.title = name;
   commitProject(p, 'New title');
   return p;

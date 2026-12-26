@@ -7,6 +7,8 @@ import { commitProject } from '../core/store';
 import { resolveVideo } from '../animation-engine/resolve';
 import { directScenes, type Words } from '../scene-generator';
 import { askJson, brain } from '../scriptwriter/llm';
+import { audienceNote } from '../storytelling/audience';
+import { creatorGuide } from '../storytelling/guide';
 import { quickEdit } from './rules';
 
 const maybe = <T extends z.ZodTypeAny>(s: T) => s.nullish().transform((v) => v ?? undefined);
@@ -73,8 +75,8 @@ export async function editProject(before: Project, request: string, report: Repo
   const plan = await askJson(
     Plan,
     {
-      system: SYSTEM,
-      prompt: `${describe(p)}\n\nREQUEST FROM THE CREATOR\n${request}\n\nCurrent settings: ${JSON.stringify(p.settings)}\nSettings you may change: subtitles.show, subtitles.scale (0.5-2.2), tempo (animation speed 0.5-2), expressiveness (0.4-1.8), backgroundDetail (none, simple, full), style (classic, notebook, pastel, bold), voice.speed (0.6-1.6), audio.music (0-1), audio.sfx (0-1.5), audio.mood (${MOODS.join(', ')})\nSpeakers: narrator, ${Object.keys(CAST).join(', ')}. Emotions: ${EMOTIONS.join(', ')}. Purposes: ${PURPOSES.join(', ')}\nJSON shape: {"summary": "one or two plain sentences telling the creator what changes", "settings": {}, "ops": [{"op": "", "id": "", "after": "", "purpose": "", "lines": [{"speaker": "narrator", "text": "", "emotion": "", "pause": 0}], "direction": ""}]}. Leave out fields you do not need.`,
+      system: [SYSTEM, creatorGuide()].filter(Boolean).join('\n\n'),
+      prompt: `${describe(p)}\n\nWHO IT IS FOR\n${audienceNote(p.input)}\n\nREQUEST FROM THE CREATOR\n${request}\n\nCurrent settings: ${JSON.stringify(p.settings)}\nSettings you may change: subtitles.show, subtitles.scale (0.5-2.2), tempo (animation speed 0.5-2), expressiveness (0.4-1.8), backgroundDetail (none, simple, full), style (classic, notebook, pastel, bold), voice.speed (0.6-1.6), audio.music (0-1), audio.sfx (0-1.5), audio.mood (${MOODS.join(', ')})\nSpeakers: narrator, ${Object.keys(CAST).join(', ')}. Emotions: ${EMOTIONS.join(', ')}. Purposes: ${PURPOSES.join(', ')}\nJSON shape: {"summary": "one or two plain sentences telling the creator what changes", "settings": {}, "ops": [{"op": "", "id": "", "after": "", "purpose": "", "lines": [{"speaker": "narrator", "text": "", "emotion": "", "pause": 0}], "direction": ""}]}. Leave out fields you do not need.`,
       effort: 'medium',
     },
     (v) => check(v, p),

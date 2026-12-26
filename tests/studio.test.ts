@@ -22,11 +22,23 @@ Object.assign(process.env, {
   STUDIO_PROJECTS_DIR: path.join(dir, 'projects'),
   STUDIO_RENDERS_DIR: path.join(dir, 'renders'),
   STUDIO_MODELS_DIR: path.join(dir, 'models'),
+  STUDIO_STYLE_DIR: path.join(dir, 'my-style'),
   STUDIO_LLM: 'claude-code',
   CLAUDE_BIN: bin,
   FAKE_CLAUDE_DIR: dir,
 });
 for (const k of ['ANTHROPIC_API_KEY', 'ELEVENLABS_API_KEY']) delete process.env[k];
+// The internet, as far as these tests know.
+const feed = `<?xml version="1.0"?><rss xmlns:ht="https://trends.google.com/trending/rss"><channel><item><title>solar eclipse</title><ht:approx_traffic>10000+</ht:approx_traffic><pubDate>today</pubDate><ht:news_item><ht:news_item_title>Sun &amp; moon</ht:news_item_title><ht:news_item_url>https://good.test/news</ht:news_item_url></ht:news_item></item></channel></rss>`;
+const realFetch = globalThis.fetch;
+globalThis.fetch = async (input, init) => {
+  const url = new URL(input instanceof Request ? input.url : String(input));
+  if (url.hostname === 'localhost') return realFetch(input, init);
+  if (url.hostname === 'trends.google.com') return new Response(feed);
+  if (url.hostname === 'suggestqueries.google.com')
+    return new Response(JSON.stringify([url.searchParams.get('q'), ['why is chatgpt wrong', 'chatgpt mistakes']]));
+  return new Response('', { status: url.hostname === 'gone.test' ? 404 : 200 });
+};
 const { createApp } = await import('../src/dashboard/app');
 const { withLines } = await import('../src/video-editor/manual');
 const { chapterList, youtubeDetails } = await import('../src/storytelling/youtube');
@@ -34,6 +46,10 @@ const { updateEnvText, saveEnv } = await import('../src/setup/env');
 const { readVoices } = await import('../src/voiceover/elevenlabs');
 const { sceneProblems } = await import('../src/scene-generator');
 const { loadProject } = await import('../src/core/store');
+const { fitTags, fitHashtags, packagingProblems } = await import('../src/storytelling/packaging');
+const { rambling, lintScript, planFor } = await import('../src/storytelling/structure');
+const { passages } = await import('../src/storytelling/guide');
+const { AGES, audienceNote } = await import('../src/storytelling/audience');
 const { closeBrowser } = await import('../src/render/engine');
 
 let server: Server, base: string;
@@ -100,6 +116,98 @@ test('a failed video is kept, and carrying on does not repeat what Claude alread
   assert.equal(v.project.scenes.length, 9);
   assert.equal(Object.keys(v.project.voices).length, 9);
   assert.deepEqual(await call('GET', '/api/drafts'), []);
+});
+const heard = (kind: string) => fs.readFileSync(path.join(dir, `last-${kind}.txt`), 'utf8');
+test('titles, tags and hashtags are written from real searches and tidied', () => {
+  assert.match(heard('packaging'), /- why is chatgpt wrong/);
+  const { script } = loadProject(id);
+  assert.equal(script.title, 'Why ChatGPT Sounds Right When It Is Wrong');
+  assert.equal(script.altTitles.length, 2);
+  assert.deepEqual(script.tags, ['chatgpt', 'why chatgpt is wrong', 'ai']);
+  assert.deepEqual(script.hashtags, ['#ChatGPT', '#AIexplained', '#ai']);
+  assert.match(youtubeDetails(loadProject(id)).description, /#ChatGPT #AIexplained #ai/);
+});
+test('the creator\u2019s rules, voice, age group and own take reach the writer', async () => {
+  assert.match((await call('GET', '/api/style')).rules, /Get to the point/);
+  await call('PUT', '/api/style', { rules: 'Always mention a duck.' });
+  const learn = new FormData();
+  learn.append('text', 'too short');
+  await call('POST', '/api/style/learn', learn);
+  assert.match((await finished()).message!, /at least 300/);
+  learn.set('text', `I have never trusted a duck. ${'It rained again today, as it does. '.repeat(60)}`);
+  await call('POST', '/api/style/learn', learn);
+  assert.equal((await finished()).state, 'done');
+  const { voice, rules, ownRules } = await call('GET', '/api/style');
+  assert.match(voice, /never trusted a duck/);
+  assert.doesNotMatch(voice, /made up by the model/);
+  assert.deepEqual([rules, ownRules], ['Always mention a duck.', true]);
+  const d = topic('Ducks');
+  d.append('age', 'kids');
+  d.append('take', 'Ducks are spies.');
+  control('fail-script', true);
+  await call('POST', '/api/create', d);
+  await finished();
+  control('fail-script', false);
+  for (const part of [
+    /Always mention a duck/,
+    /Grumpy and exact/,
+    /Kids \(6-12\)/,
+    /no swearing at all/,
+    /Ducks are spies/,
+  ])
+    assert.match(heard('script'), part);
+  for (const x of await call<any[]>('GET', '/api/drafts')) await call('DELETE', `/api/drafts/${x.id}`);
+  await call('PUT', '/api/style', { voice: '' });
+  assert.equal((await call('DELETE', '/api/style/rules')).ownRules, false);
+  assert.equal((await call('GET', '/api/style')).voice, '');
+  assert.equal((await call('PUT', '/api/style', { rules: 'x'.repeat(20_000) })).code, 400);
+});
+test('ideas come with evidence, and dead or unsafe links are dropped', async () => {
+  assert.equal((await call('POST', '/api/ideas', { country: 'XX' })).code, 400);
+  await call('POST', '/api/ideas', { niche: 'space', country: 'NP', age: 'teens' });
+  assert.equal((await finished()).state, 'done');
+  assert.match(heard('ideas'), /solar eclipse \(10000\+ searches, today\): Sun & moon https:\/\/good\.test\/news/);
+  const list = await call('GET', '/api/ideas');
+  assert.equal(list.request.country, 'NP');
+  assert.deepEqual(list.ideas[0].evidence, [{ title: 'ok', url: 'https://good.test/a' }]);
+  assert.deepEqual(
+    list.ideas.map((i: any) => i.timing),
+    ['now', 'evergreen', 'evergreen'],
+  );
+  assert.equal((await call<any[]>('GET', '/api/projects')).length, 1);
+});
+test('rambling is caught, good scripts are left alone', () => {
+  const say = (...t: string[]) => [
+    { lines: t.map((text) => ({ speaker: 'narrator', text, emotion: 'neutral' as const, pause: 0 })) },
+  ];
+  assert.equal(rambling(say('But first, let us talk about pans.')).length, 1);
+  assert.equal(rambling(say('Stay tuned for the recipe.', 'Salt makes bread taste better.')).length, 1);
+  const line = 'Your brain burns twenty watts of power every single second.';
+  assert.match(rambling(say(line, 'Every single second, your brain burns twenty watts of power!'))[0], /repeats/);
+  assert.equal(rambling(say('Every second your brain burns twenty watts of power.'), say(line)).length, 1);
+  assert.deepEqual(rambling(loadProject(id).scenes), []);
+  const late = structuredClone(loadProject(id));
+  for (const s of late.scenes.slice(0, 7)) s.purpose = 'story';
+  const script = { ...late.script, scenes: late.scenes } as never;
+  assert.ok(lintScript(script, planFor(60, 'short')).some((p) => /first real answer/.test(p)));
+});
+test('upload details stay inside YouTube\u2019s limits', () => {
+  const tags = fitTags(Array.from({ length: 80 }, (_, i) => `long tag number ${i}`));
+  assert.ok(tags.map((t) => `"${t}"`).join(',').length <= 500);
+  assert.deepEqual(fitHashtags(['#a b', 'नेपाल', '!!', 'c', 'd']), ['#ab', '#नेपाल', '#c']);
+  const bad = {
+    titles: ['x'.repeat(90), 'WHY THIS WORKS', 'why this works'],
+    description: `${'y'.repeat(200)} #tag`,
+    tags: ['a'],
+    hashtags: [],
+  };
+  assert.equal(packagingProblems(bad).length, 5);
+  assert.ok(passages('a'.repeat(700_000)).length < 61_000);
+  for (const age of Object.keys(AGES) as (keyof typeof AGES)[])
+    assert.equal(
+      /no swearing at all/.test(audienceNote({ age, audience: '' })),
+      !['young-adults', 'adults', 'older'].includes(age),
+    );
 });
 test('a running job can be stopped, and nothing else may start meanwhile', async () => {
   control('hang-research', true);

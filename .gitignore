@@ -3,6 +3,7 @@ models/
 .env
 projects/*
 !projects/.gitkeep
+my-style/
 renders/*
 !renders/.gitkeep
 .cache/

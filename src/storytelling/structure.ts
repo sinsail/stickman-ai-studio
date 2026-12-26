@@ -1,5 +1,6 @@
 /** Pacing maths and the retention rules every script is checked against. */
-import type { ProjectInput, ScriptDraft, Settings } from '../core/schema';
+import type { ProjectInput, ScriptDraft, ScriptScene, Settings } from '../core/schema';
+import { audienceNote } from './audience';
 
 export interface Plan {
   words: number;
@@ -32,6 +33,42 @@ const BANNED: [RegExp, string][] = [
 ];
 const FILLER =
   /\b(delve|dive deep|game.?changer|in today'?s (world|digital)|ever-evolving|unlock the (power|secrets)|buckle up|without further ado|tapestry)\b/i;
+/** Phrases that make viewers write "get to the point" in the comments. */
+const STALLING =
+  /\b(before we (get|dive|jump|start|begin)|but first,? (let|we)|we'?ll get to that|more on that (later|in a)|stay tuned|keep watching|wait (for it|until the end)|as (i|we) (said|mentioned)|like (i|we) said|in other words|to (recap|summari[sz]e|sum up)|in conclusion|needless to say|it'?s (important|worth) (to note|noting)|let me explain|without wasting)\b/i;
+const SMALL = new Set(
+  'the a an and or but so of to in on at for with from by as it its is are was were be been this that these those you your they their we our he she his her not no just all can will would than then there here what when who how why if into about up out over'.split(
+    ' ',
+  ),
+);
+const keywords = (s: string) =>
+  new Set((s.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? []).filter((w) => w.length > 2 && !SMALL.has(w)));
+/** Padding: lines that stall, and lines that say again what was already said. */
+export function rambling(scenes: Pick<ScriptScene, 'lines'>[], before: Pick<ScriptScene, 'lines'>[] = []): string[] {
+  const out: string[] = [],
+    spoken = (list: typeof scenes) =>
+      list.flatMap((s) => s.lines.flatMap((l) => l.text.split(/(?<=[.!?])\s+/))).filter((t) => t.trim());
+  const seen = spoken(before).map((t) => ({ t, k: keywords(t) }));
+  for (const t of spoken(scenes)) {
+    const stall = t.match(STALLING);
+    if (stall) out.push(`"${stall[0]}" stalls. Cut it and say the thing itself.`);
+    const k = keywords(t);
+    if (k.size >= 5) {
+      const twin = seen.find((x) => {
+        const both = [...k].filter((w) => x.k.has(w)).length;
+        return both / Math.min(k.size, x.k.size) >= 0.8 && x.k.size >= 5;
+      });
+      if (twin) out.push(`"${t}" repeats "${twin.t}". Say it once, or say something new.`);
+    }
+    seen.push({ t, k });
+  }
+  return out;
+}
+/** Share of the words spoken before the first scene that explains something or pays off. */
+export function wordsBeforeAnswer(s: Pick<ScriptDraft, 'scenes'>) {
+  const i = s.scenes.findIndex((q) => q.purpose === 'explanation' || q.purpose === 'payoff');
+  return i < 0 ? 1 : countWords({ scenes: s.scenes.slice(0, i) }) / Math.max(1, countWords(s));
+}
 export function lintScript(s: ScriptDraft, plan: Plan): string[] {
   const out: string[] = [],
     first = s.scenes[0]?.lines[0]?.text ?? '';
@@ -45,6 +82,12 @@ export function lintScript(s: ScriptDraft, plan: Plan): string[] {
   if (s.scenes.at(-1)?.purpose !== 'ending') out.push('The last scene must have purpose "ending".');
   if (s.scenes.length > 5 && !s.scenes.some((q) => q.purpose === 'interrupt'))
     out.push('Add at least one "interrupt" scene: a funny or unexpected break in the pattern.');
+  const wait = wordsBeforeAnswer(s);
+  if (wait > 0.4)
+    out.push(
+      `The first real answer comes after ${Math.round(wait * 100)}% of the video. Get to the point: start explaining within the first quarter.`,
+    );
+  out.push(...rambling(s.scenes));
   const n = countWords(s);
   if (n < plan.words * 0.85 || n > plan.words * 1.15)
     out.push(
@@ -61,4 +104,4 @@ export function lintScript(s: ScriptDraft, plan: Plan): string[] {
   return out.slice(0, 8);
 }
 export const TONE = (i: ProjectInput) =>
-  `Topic: ${i.topic}\nAudience: ${i.audience}\nTone: ${i.tone}\nComplexity: ${{ simple: 'simple: one big idea, zero jargon', medium: 'medium: name the key terms and explain each', deep: 'deep: go into how it works, still in plain words' }[i.complexity]}`;
+  `Topic: ${i.topic}\n${i.take ? `The creator's own take (build the video around it, keep their point, add no experiences of your own): ${i.take}\n` : ''}${audienceNote(i)}\nTone: ${i.tone}\nComplexity: ${{ simple: 'simple: one big idea, zero jargon', medium: 'medium: name the key terms and explain each', deep: 'deep: go into how it works, still in plain words' }[i.complexity]}`;

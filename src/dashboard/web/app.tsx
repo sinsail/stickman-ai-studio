@@ -1,9 +1,10 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { api, errorText, type Draft, type Job, type Row, type Status, type View } from './api';
+import { api, errorText, type Draft, type IdeaList, type Job, type Row, type Status, type View } from './api';
 import { Home } from './Home';
 import { Setup } from './Setup';
 import { Studio } from './Studio';
+import { Style } from './Style';
 import './app.css';
 
 const JobBar: React.FC<{ job: Job; stop: () => void; hide: () => void }> = ({ job, stop, hide }) => {
@@ -28,6 +29,7 @@ const App: React.FC = () => {
   const [status, setStatus] = useState<Status | null>(null),
     [rows, setRows] = useState<Row[]>([]),
     [drafts, setDrafts] = useState<Draft[]>([]),
+    [ideas, setIdeas] = useState<IdeaList | null>(null),
     [page, setPage] = useState(() => location.hash.slice(1)),
     [view, setView] = useState<View | null>(null),
     [job, setJob] = useState<Job | null>(null),
@@ -35,7 +37,7 @@ const App: React.FC = () => {
     [hidden, hide] = useState(0),
     [changed, setChanged] = useState<string[]>([]),
     [trashed, setTrashed] = useState<{ name: string; title: string } | null>(null);
-  const project = page && page !== 'setup' ? page : '';
+  const project = page === 'setup' || page === 'style' ? '' : page;
 
   const fail = useCallback((e: unknown) => setError(errorText(e)), []);
   const open = useCallback((to: string) => {
@@ -56,6 +58,7 @@ const App: React.FC = () => {
     setError('');
     api<Row[]>('/api/projects').then(setRows).catch(fail);
     api<Draft[]>('/api/drafts').then(setDrafts).catch(fail);
+    api<IdeaList | null>('/api/ideas').then(setIdeas).catch(fail);
     if (project)
       api<View>(`/api/projects/${project}`)
         .then(setView)
@@ -93,7 +96,7 @@ const App: React.FC = () => {
 
   if (!status) return <p className="page">{error || 'Opening the studio…'}</p>;
   const busy = job?.state === 'running',
-    creating = busy && !job.projectId && !page,
+    creating = busy && !job.projectId && !job.inline && !page,
     stop = () => void api('/api/stop', {}).catch(fail);
   const trash = (r: Row) =>
     void api<{ trashed: string }>(`/api/projects/${r.id}`, undefined, 'DELETE').then((x) => {
@@ -124,6 +127,9 @@ const App: React.FC = () => {
           <a href="#" aria-current={page === '' ? 'page' : undefined}>
             Videos
           </a>
+          <a href="#style" aria-current={page === 'style' ? 'page' : undefined}>
+            My style
+          </a>
           <a href="#setup" aria-current={page === 'setup' ? 'page' : undefined}>
             Setup
           </a>
@@ -145,6 +151,14 @@ const App: React.FC = () => {
       )}
       {page === 'setup' ? (
         <Setup status={status} busy={busy} onStatus={setStatus} fail={fail} />
+      ) : page === 'style' ? (
+        <Style
+          busy={busy}
+          offline={status.brain === 'offline'}
+          done={job?.state === 'done' ? job.id : 0}
+          fail={fail}
+          onSaved={loadStatus}
+        />
       ) : project ? (
         view?.project.id === project ? (
           <Studio key={project} view={view} status={status} busy={busy} changed={changed} reload={reload} fail={fail} />
@@ -152,7 +166,7 @@ const App: React.FC = () => {
           <p className="page">Loading…</p>
         )
       ) : (
-        <Home {...{ status, busy, fail, open, rows, drafts, job, stop, reload, trash }} />
+        <Home {...{ status, busy, fail, open, rows, drafts, ideas, job, stop, reload, trash }} />
       )}
     </>
   );

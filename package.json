@@ -9,6 +9,9 @@
   },
   "scripts": {
     "video": "tsx src/cli/index.ts video",
+    "ideas": "tsx src/cli/index.ts ideas",
+    "style": "tsx src/cli/index.ts style",
+    "titles": "tsx src/cli/index.ts titles",
     "edit": "tsx src/cli/index.ts edit",
     "scene": "tsx src/cli/index.ts scene",
     "subtitles": "tsx src/cli/index.ts subtitles",

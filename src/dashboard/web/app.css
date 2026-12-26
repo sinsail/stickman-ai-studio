@@ -878,3 +878,83 @@ h3 {
 .thumbs a:not([href*='cover']) {
   grid-column: 1 / -1;
 }
+
+/* Ideas and style */
+.take {
+  margin-top: 18px;
+}
+.new > .note {
+  margin: 6px 0 0;
+}
+.finder {
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  padding: 12px 16px;
+  background: var(--paper);
+}
+.finder .row {
+  margin-top: 12px;
+}
+.topics {
+  list-style: none;
+  margin: 10px 0 0;
+  padding: 0;
+}
+.topics li {
+  display: flex;
+  gap: 16px;
+  align-items: flex-start;
+  justify-content: space-between;
+  padding: 12px 0;
+  border-top: 1px solid #e9e7df;
+}
+.topics li > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.topics p {
+  margin: 4px 0 0;
+}
+.topics em {
+  font-style: normal;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--mute);
+  white-space: nowrap;
+}
+.topics em.now {
+  color: var(--red);
+}
+.topics em.rising {
+  color: var(--green);
+}
+.topics .note a {
+  margin-right: 10px;
+}
+.tags {
+  overflow-wrap: anywhere;
+  margin: 0;
+  font-size: 14px;
+}
+.dots {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 14px;
+}
+.dots li {
+  margin-bottom: 6px;
+}
+main.page .box {
+  margin-bottom: 16px;
+}
+.learn {
+  margin-top: 18px;
+  display: grid;
+  gap: 12px;
+}
+@media (max-width: 600px) {
+  .topics li {
+    flex-direction: column;
+    gap: 8px;
+  }
+}

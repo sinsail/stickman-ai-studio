@@ -1,5 +1,7 @@
 import React, { useRef, useState } from 'react';
-import { api, STATUS, type Draft, type Job, type Row, type Status } from './api';
+import { api, STATUS, type Draft, type Job, type Row, type IdeaList, type Status } from './api';
+import type { Age } from '../../storytelling/audience';
+import { AGE_OPTIONS, Ideas } from './Ideas';
 import { Choice, LOOKS, Pick, VoicePicker } from './parts';
 
 const LENGTHS: Record<string, [string, string][]> = {
@@ -22,13 +24,15 @@ interface Shared {
   fail: (e: unknown) => void;
   open: (id: string) => void;
 }
-const NewVideo: React.FC<Shared> = ({ status, busy, fail, open }) => {
+const NewVideo: React.FC<Shared & { ideas: IdeaList | null }> = ({ status, busy, fail, open, ideas }) => {
   const [f, setF] = useState({
       topic: '',
       url: '',
       format: 'short',
       duration: '60',
+      age: 'everyone',
       audience: '',
+      take: '',
       tone: '',
       complexity: 'simple',
       style: 'classic',
@@ -57,6 +61,18 @@ const NewVideo: React.FC<Shared> = ({ status, busy, fail, open }) => {
         value={f.topic}
         onChange={type('topic')}
         placeholder="Explain how ChatGPT actually works."
+      />
+      <Ideas
+        list={ideas}
+        age={f.age as Age}
+        setAge={set('age')}
+        format={f.format as 'short' | 'long'}
+        disabled={busy || offline}
+        fail={fail}
+        use={(topic) => {
+          set('topic')(topic);
+          window.scrollTo({ top: 0, behavior: 'smooth' });
+        }}
       />
       <div className="row">
         <label>
@@ -87,14 +103,27 @@ const NewVideo: React.FC<Shared> = ({ status, busy, fail, open }) => {
         <Pick label="Length" value={f.duration} options={LENGTHS[f.format]} onChange={set('duration')} />
       </div>
       <div className="row">
+        <Pick label="Age group" value={f.age} options={AGE_OPTIONS} onChange={set('age')} />
         <Pick label="Look" value={f.style} options={LOOKS} onChange={set('style')} />
         <VoicePicker status={status} value={f.narrator} onChange={set('narrator')} />
       </div>
+      <label className="take">
+        Your own take (optional)
+        <textarea
+          value={f.take}
+          onChange={type('take')}
+          placeholder="Your opinion, a story that happened to you, a joke, the example you always use"
+        />
+      </label>
+      <p className="note">
+        Every script follows your rules{status.voice ? ' and sounds like you' : ''}. Change them in{' '}
+        <a href="#style">My style</a>.
+      </p>
       <details>
-        <summary>Audience, tone and depth</summary>
+        <summary>More about the audience, tone and depth</summary>
         <div className="row">
           <label>
-            Audience
+            More about them
             <input value={f.audience} onChange={type('audience')} placeholder="curious beginners" />
           </label>
           <label>
@@ -161,15 +190,16 @@ export const Home: React.FC<
   Shared & {
     rows: Row[];
     drafts: Draft[];
+    ideas: IdeaList | null;
     job: Job | null;
     stop: () => void;
     reload: () => void;
     trash: (r: Row) => void;
   }
-> = ({ rows, drafts, job, stop, reload, trash, ...shared }) => {
+> = ({ rows, drafts, ideas, job, stop, reload, trash, ...shared }) => {
   const { status, busy, fail, open } = shared,
     [render, setRender] = useState(true);
-  if (busy && job && !job.projectId) return <Progress job={job} stop={stop} />;
+  if (busy && job && !job.projectId && !job.inline) return <Progress job={job} stop={stop} />;
   const missing = status.checks.filter((c) => c.state === 'missing');
   return (
     <div className="home">
@@ -212,7 +242,7 @@ export const Home: React.FC<
           </label>
         </section>
       )}
-      <NewVideo {...shared} />
+      <NewVideo {...shared} ideas={ideas} />
       {rows.length > 0 && (
         <section className="library">
           <h2>Your videos</h2>

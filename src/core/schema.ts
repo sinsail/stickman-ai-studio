@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { AGE_IDS } from '../storytelling/audience';
 import { BACKGROUNDS, EMOTIONS, MOODS, PURPOSES, SFX, TEXT_POSITIONS, TEXT_STYLES, TRANSITIONS } from './catalog';
 
 /** LLM output is forgiving on the way in: optional fields get defaults, bad enum values fall back. */
@@ -192,6 +193,7 @@ export const ScriptDraft = z.object({
   musicNotes: z.string().default(''),
   description: z.string().default(''),
   tags: z.array(z.string()).default([]),
+  hashtags: z.array(z.string()).default([]),
   /** Chapter titles of a long video, each with the id of its first scene. */
   chapters: z.array(z.object({ title: z.string(), scene: z.string() })).default([]),
   scenes: z.array(ScriptScene).min(2),
@@ -281,7 +283,10 @@ export const ProjectInput = z.object({
   topic: z.string().default(''),
   url: opt(z.string()),
   sourceFiles: z.array(z.string()).default([]),
+  age: z.enum(AGE_IDS).default('everyone'),
   audience: z.string().default('curious beginners'),
+  /** The creator's own opinion, story or example, in their words. */
+  take: z.string().max(4000).default(''),
   duration: z.number().default(60),
   tone: z.string().default('funny, warm, a little dramatic'),
   complexity: z.enum(['simple', 'medium', 'deep']).default('simple'),

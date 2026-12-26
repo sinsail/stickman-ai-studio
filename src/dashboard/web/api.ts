@@ -1,5 +1,6 @@
 /** Talking to the studio's local server. */
 import type { Project } from '../../core/schema';
+import type { IdeaList } from '../../research/ideas';
 
 export interface Check {
   id: string;
@@ -18,6 +19,8 @@ export interface Status {
   checks: Check[];
   keys: { anthropic: boolean; elevenlabs: boolean };
   cloudAudio: boolean;
+  /** Has the studio learned the creator's voice? */
+  voice: boolean;
   folders: { projects: string; renders: string };
 }
 export interface Row {
@@ -39,6 +42,7 @@ export interface Job {
   id: number;
   label: string;
   projectId?: string;
+  inline?: boolean;
   state: 'running' | 'done' | 'failed' | 'stopped';
   startedAt: number;
   log: { stage: string; message: string; percent?: number; level?: string }[];
@@ -58,8 +62,15 @@ export interface View {
   final: Media | null;
   qc: { ok: boolean; checks: { name: string; status: string; detail: string }[] } | null;
   thumbs: string[];
-  youtube: { title: string; altTitles: string[]; description: string; tags: string[] };
+  youtube: { title: string; altTitles: string[]; description: string; tags: string[]; forKids: boolean };
   ownMusic: boolean;
+}
+export type { IdeaList };
+export interface Guide {
+  rules: string;
+  ownRules: boolean;
+  voice: string;
+  limit: number;
 }
 export interface Voice {
   id: string;

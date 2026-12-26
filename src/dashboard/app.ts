@@ -24,15 +24,18 @@ import {
 import { mixAudio } from '../audio/mix';
 import { checkProject } from '../quality';
 import { approve, isCurrent, videoFile, type Quality } from '../render';
+import { findIdeas, IdeaRequest, lastIdeas } from '../research/ideas';
 import { brain, resetBrain } from '../scriptwriter/llm';
 import { checks, installModels, testVoice, testWriting } from '../setup';
 import { saveEnv, type EnvName } from '../setup/env';
+import { learnVoice, readGuide, resetRules, RULES_LIMIT, saveRules, saveVoice } from '../storytelling/guide';
 import { youtubeDetails } from '../storytelling/youtube';
 import {
   createProject,
   listDrafts,
   produce,
   removeDraft,
+  repackage,
   resumeDraft,
   sampleProject,
   thumbnails,
@@ -94,6 +97,7 @@ const status = () => ({
   sample: fs.existsSync(root('templates/sample.json')),
   checks: checks(),
   keys: { anthropic: Boolean(process.env.ANTHROPIC_API_KEY), elevenlabs: Boolean(config.elevenlabs.key) },
+  voice: Boolean(readGuide().voice),
   cloudAudio: process.env.STUDIO_AUDIO === 'elevenlabs',
   folders: { projects: config.projects, renders: config.renders },
 });
@@ -200,6 +204,72 @@ export function createApp() {
     }),
   );
 
+  // Ideas, rules and voice
+  app.get(
+    '/api/ideas',
+    wrap((_q, r) => r.json(lastIdeas())),
+  );
+  app.post(
+    '/api/ideas',
+    wrap((q, r) => {
+      const request = IdeaRequest.parse(q.body);
+      r.json(
+        jobs.start(
+          'Finding ideas',
+          undefined,
+          async (report) => {
+            const { ideas } = await findIdeas(request, report);
+            return { message: `${ideas.length} ideas are ready.` };
+          },
+          true,
+        ),
+      );
+    }),
+  );
+  const guide = () => ({ ...readGuide(), limit: RULES_LIMIT });
+  app.get(
+    '/api/style',
+    wrap((_q, r) => r.json(guide())),
+  );
+  app.put(
+    '/api/style',
+    change((q) => {
+      if (typeof q.body.rules === 'string') saveRules(q.body.rules);
+      if (typeof q.body.voice === 'string') saveVoice(q.body.voice);
+      return guide();
+    }),
+  );
+  app.delete(
+    '/api/style/rules',
+    change(() => {
+      resetRules();
+      return guide();
+    }),
+  );
+  app.post(
+    '/api/style/learn',
+    upload.array('files'),
+    wrap((q, r) => {
+      const files = ((q.files as Express.Multer.File[]) ?? []).map((f) => f.path),
+        text = String(q.body.text ?? '');
+      r.json(
+        jobs.start(
+          'Learning your voice',
+          undefined,
+          async (report) => {
+            try {
+              await learnVoice(files, text, report);
+            } finally {
+              for (const f of files) fs.rmSync(f, { force: true });
+            }
+            return { message: 'New scripts will sound like you.' };
+          },
+          true,
+        ),
+      );
+    }),
+  );
+
   // Making videos
   const finish = async (p: Project, render: boolean, report: Parameters<typeof thumbnails>[1]) => {
     await thumbnails(p, report);
@@ -220,7 +290,9 @@ export function createApp() {
         topic: b.topic ?? '',
         url: optional(b.url),
         sourceFiles: ((q.files as Express.Multer.File[]) ?? []).map((f) => f.path),
+        age: optional(b.age),
         audience: optional(b.audience),
+        take: b.take ?? '',
         tone: optional(b.tone),
         complexity: optional(b.complexity),
         duration: b.duration ? Number(b.duration) : undefined,
@@ -512,6 +584,18 @@ export function createApp() {
       r.json(
         jobs.start('Drawing thumbnails', p.id, async (report) => {
           await thumbnails(p, report, Boolean(q.body.fresh));
+        }),
+      );
+    }),
+  );
+  app.post(
+    '/api/projects/:id/packaging',
+    wrap((q, r) => {
+      const p = project(q);
+      r.json(
+        jobs.start('Writing titles, description and tags', p.id, async (report) => {
+          await repackage(p, report);
+          return { message: 'New titles, description and tags are ready.' };
         }),
       );
     }),

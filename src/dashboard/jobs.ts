@@ -7,6 +7,8 @@ export interface Job {
   id: number;
   label: string;
   projectId?: string;
+  /** Progress shows in the bar at the top, so the page being filled in stays open. */
+  inline?: boolean;
   state: 'running' | 'done' | 'failed' | 'stopped';
   startedAt: number;
   log: (Progress & { t: number })[];
@@ -29,9 +31,9 @@ export class JobRunner {
   assertIdle() {
     if (this.running) throw new Busy(`Still working on: ${this.current!.label}. Wait for it to finish, or stop it.`);
   }
-  start(label: string, projectId: string | undefined, work: (report: Report) => Promise<Outcome>): Job {
+  start(label: string, projectId: string | undefined, work: (report: Report) => Promise<Outcome>, inline = false): Job {
     this.assertIdle();
-    const job: Job = { id: ++this.count, label, projectId, state: 'running', startedAt: Date.now(), log: [] },
+    const job: Job = { id: ++this.count, label, projectId, state: 'running', startedAt: Date.now(), log: [], inline },
       controller = new AbortController();
     this.current = job;
     this.controller = controller;

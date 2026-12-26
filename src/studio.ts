@@ -14,8 +14,9 @@ import { renderFrame } from './render/engine';
 import { research } from './research';
 import { directScenes } from './scene-generator';
 import { sceneId, writeScript, writeThumbnails } from './scriptwriter';
-import { brain } from './scriptwriter/llm';
+import { brain, UnusableReply } from './scriptwriter/llm';
 import { draftFromText } from './scriptwriter/offline';
+import { writePackaging, type Packaging } from './storytelling/packaging';
 import { youtubeDetails } from './storytelling/youtube';
 import { exportSubtitles } from './subtitles/export';
 import { ensureVoices, pickProvider } from './voiceover';
@@ -135,10 +136,21 @@ async function build(
   fs.mkdirSync(projectDir(id), { recursive: true });
   writeJson(projectDir(id, 'research.json'), r.data);
   writeJson(projectDir(id, 'script.json'), script);
+  /** Better titles than the working one. If the reply is unusable the script's own title and tags stay. */
+  const packageDraft = async () => {
+    if (brain() === 'offline') return;
+    try {
+      applyPackaging(meta, await writePackaging(script, narrationOf(words), input, settings, report));
+    } catch (e) {
+      if (!(e instanceof UnusableReply)) throw e;
+    }
+  };
   const [scenes, thumbnails] = await Promise.all([
     directScenes(script, words, settings, { format: settings.format }, report),
-    concepts(script.title, script.bigIdea, script.hooks[script.chosenHook]?.text ?? '').catch(() =>
-      fallbackThumbs(script.title),
+    packageDraft().then(() =>
+      concepts(meta.title, script.bigIdea, script.hooks[script.chosenHook]?.text ?? '').catch(() =>
+        fallbackThumbs(meta.title),
+      ),
     ),
   ]);
   const now = new Date().toISOString();
@@ -157,6 +169,24 @@ async function build(
   await fitDuration(p, report);
   writeScriptDoc(p);
   commitProject(p, 'Original version');
+  return p;
+}
+const narrationOf = (scenes: Pick<Project['scenes'][number], 'lines'>[]) =>
+  scenes
+    .map((s) => s.lines.map((l) => (l.speaker === 'narrator' ? l.text : `[${l.speaker}] ${l.text}`)).join(' '))
+    .join('\n');
+function applyPackaging(to: Project['script'], k: Packaging) {
+  [to.title, ...to.altTitles] = k.titles;
+  to.description = k.description;
+  to.tags = k.tags;
+  to.hashtags = k.hashtags;
+}
+/** Fresh titles, description, tags and hashtags for the video as it is now. */
+export async function repackage(p: Project, report: Report) {
+  if (brain() === 'offline') throw new Error('New titles need Claude (Claude Code or an API key).');
+  applyPackaging(p.script, await writePackaging(p.script, narrationOf(p.scenes), p.input, p.settings, report));
+  writeScriptDoc(p);
+  commitProject(p, 'New titles, description and tags');
   return p;
 }
 /** Nudge the narrator's pace, within natural limits, so the video lands near the requested length. */

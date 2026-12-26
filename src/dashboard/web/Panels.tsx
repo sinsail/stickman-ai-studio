@@ -202,7 +202,7 @@ export const LookPanel: React.FC<PanelProps> = ({ view, status, busy, run }) => 
   );
 };
 
-export const PublishPanel: React.FC<PanelProps> = ({ view, busy, run }) => {
+export const PublishPanel: React.FC<PanelProps> = ({ view, status, busy, run }) => {
   const { youtube: y, thumbs, project, final, preview } = view,
     file = `/api/projects/${project.id}/file`;
   return (
@@ -235,8 +235,15 @@ export const PublishPanel: React.FC<PanelProps> = ({ view, busy, run }) => {
           </li>
         ))}
       </ul>
+      <div className="acts tight">
+        <button disabled={busy || status.brain === 'offline'} onClick={() => run('/packaging', {})}>
+          Write new titles, description and tags
+        </button>
+      </div>
       <h3>Description</h3>
       <textarea readOnly rows={7} aria-label="YouTube description" value={y.description} />
+      <h3>Tags</h3>
+      <p className="tags">{y.tags.join(', ')}</p>
       <div className="acts tight">
         <CopyButton text={y.title}>Copy title</CopyButton>
         <CopyButton text={y.description}>Copy description</CopyButton>
@@ -262,7 +269,16 @@ export const PublishPanel: React.FC<PanelProps> = ({ view, busy, run }) => {
           </>
         )}
       </p>
-      <p className="note">Nothing is ever published for you. Upload the approved MP4 yourself.</p>
+      <h3>When you upload</h3>
+      <ul className="dots">
+        <li>
+          {y.forKids
+            ? 'This video is written for children, so choose "Yes, it\'s made for kids". Comments and personalised ads are switched off for these videos.'
+            : 'Choose "No, it\'s not made for kids" if that is true for this video.'}
+        </li>
+        <li>Answer the question about AI truthfully. The description already says the video is AI-made.</li>
+        <li>Nothing is ever published for you. Watch it, approve it, then upload the MP4 yourself.</li>
+      </ul>
     </>
   );
 };

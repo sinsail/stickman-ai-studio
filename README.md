@@ -47,12 +47,21 @@ Instead of a Claude key you can sign in with `ant auth login` ([ant CLI](https:/
 
 Enter a topic, link or files, choose format and length, and press **Make the video**. You can stop at any time. If the connection drops or you reach a usage limit, the video waits under **Unfinished videos**, and **Carry on** continues without redoing what Claude already wrote.
 
+**Not sure what to make?** Open **Find a trending topic**, choose an age group and country, and get six ideas from Google's rising searches, YouTube's search suggestions and a web search for what is popular on social media. Each idea links to its evidence. Nobody can promise that a video goes viral, and the studio does not pretend to.
+
+**Age group** changes the words, examples, jokes and limits: Kids, Teens, Young adults, Adults, 45+ or Everyone. **Your own take** puts your opinion or story at the centre of the script. It is what separates your video from one made by a prompt alone.
+
+**My style** holds two things that go into every script, edit and title:
+
+- **Script rules.** The starter rules make the script get to the point, never repeat itself and aim the hook at one person. Change them as you like. The studio also checks each script for stalling, repetition and a late first answer, and sends it back to be fixed.
+- **My voice.** Give it something you wrote, even a whole book, and the narrator talks the way you do. The writing goes to Claude once and is not kept; only a short description of your style is saved, in `my-style/`, which is never committed. Use only your own writing.
+
 Then, in the video:
 
 - **Edit**: say what to change, or switch to one of the other two opening hooks.
 - **Under the player**: play one scene, type new words, move, copy or delete it, or ask for a different version.
 - **Look**: style, subtitles, speed, narrator, your own voice recording, music.
-- **Publish**: thumbnails, title ideas, description with chapters, sources and an AI disclosure, ready to paste.
+- **Publish**: thumbnails, five titles, tags and hashtags based on what people type into YouTube, and a description with chapters, sources and an AI disclosure, ready to paste.
 - **Checks** and **Versions**: quality results, and every earlier version one click away.
 - **Render final video**, watch it, download it, approve it.
 
@@ -66,6 +75,9 @@ Deleting a video moves it to `projects/.trash`. The studio answers only your own
 | `npm run video -- --url "https://example.com/article"` | The same, from an article |
 | `npm run video -- --source paper.pdf --duration 5m` | From PDF, DOCX, Markdown, HTML or text |
 | `npm run video -- --sample` | A finished example, no Claude needed |
+| `npm run ideas -- --niche "space" --country US --age teens` | What people are curious about now |
+| `npm run style -- --file my-writing.docx` | Learn your voice. Without a file: show your rules and voice |
+| `npm run titles` | New titles, description, tags and hashtags |
 | `npm run edit -- "Make the opening more interesting"` | Change it in plain English |
 | `npm run scene -- --id 4` | Draw one scene |
 | `npm run scene -- --id 4 --regenerate -i "use a kitchen"` | New version of one scene |
@@ -79,7 +91,7 @@ Deleting a video moves it to `projects/.trash`. The studio answers only your own
 | `npm run resume` | Carry on with a video that stopped halfway |
 | `npm run projects` | List projects. Add `--project <id>` to any command |
 
-Options for `video`: `--duration 30s|60s|3m|5m|10m|15m|20m`, `--format short|long`, `--audience`, `--tone`, `--complexity simple|medium|deep`, `--style classic|notebook|pastel|bold`, `--voice bella|sarah|michael|george|...`, `--final`, `--no-render`.
+Options for `video`: `--duration 30s|60s|3m|5m|10m|15m|20m`, `--format short|long`, `--age everyone|kids|teens|young-adults|adults|older`, `--take "your own opinion"`, `--audience`, `--tone`, `--complexity simple|medium|deep`, `--style classic|notebook|pastel|bold`, `--voice bella|sarah|michael|george|...`, `--final`, `--no-render`.
 
 Nothing is ever published. `approve` refuses to run until the final file matches the current project, and only copies a file on your computer.
 
@@ -143,6 +155,7 @@ Go through [the publishing rules](PUBLISHING.md) for every video: AI disclosure,
 
 ## Good to know
 
+- To suggest ideas, titles and tags, the studio sends the channel subject, topic and working title to Google's public search suggestions. Nothing else goes there.
 - Read `script.md` before you publish. Facts are labelled by where they came from, but nobody has checked them for you.
 - A 60-second Short takes a few minutes to write, and rendering runs at roughly half to full speed of playback on four cores. Later renders only redraw what changed.
 - Without Claude you can still make a rough draft from a source file, use the sample, change settings and render. New topics and scene rewrites need Claude.

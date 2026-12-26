@@ -4,6 +4,7 @@ import { Readability } from '@mozilla/readability';
 import { parseHTML } from 'linkedom';
 import type { Report } from '../core/progress';
 import { Research, type ProjectInput } from '../core/schema';
+import { AGES } from '../storytelling/audience';
 import { askJson, brain } from '../scriptwriter/llm';
 
 export interface Source {
@@ -119,7 +120,7 @@ export async function research(input: ProjectInput, report: Report): Promise<{ d
     system: SYSTEM,
     web: !sources.length,
     effort: 'medium',
-    prompt: `Topic: ${input.topic || '(work it out from the source)'}\nAudience: ${input.audience}\nDepth: ${input.complexity}\n${docs}\n${sources.length ? 'Work from the supplied source. You may add general knowledge for context, marked as such.' : 'Search the web and open the best pages before answering. If search is unavailable, answer from general knowledge and mark it that way.'}\nCollect ${depth} facts. JSON shape:\n${SHAPE}`,
+    prompt: `Topic: ${input.topic || '(work it out from the source)'}\n${input.take ? `The creator's own take, to check and support: ${input.take}\n` : ''}Audience: ${AGES[input.age].label}, ${input.audience}\nDepth: ${input.complexity}\n${docs}\n${sources.length ? 'Work from the supplied source. You may add general knowledge for context, marked as such.' : 'Search the web and open the best pages before answering. If search is unavailable, answer from general knowledge and mark it that way.'}\nCollect ${depth} facts. JSON shape:\n${SHAPE}`,
   });
   data.sources = [
     ...sources.map(({ title, url }) => ({ title, url })),

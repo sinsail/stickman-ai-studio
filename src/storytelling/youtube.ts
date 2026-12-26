@@ -35,6 +35,7 @@ export function youtubeDetails(p: Project) {
   const text = [
     p.script.description,
     ownVoice ? 'The animation is AI-generated.' : 'Animation and narration are AI-generated.',
+    p.script.hashtags.join(' '),
     chapters.length && `Chapters\n${chapters.join('\n')}`,
     links.length &&
       `Sources\n${links.map((s) => `${cleanTitle(s.title) || new URL(s.url).host}: ${s.url}`).join('\n')}`,
@@ -46,5 +47,6 @@ export function youtubeDetails(p: Project) {
     altTitles: p.script.altTitles,
     description: fit(text),
     tags: p.script.tags,
+    forKids: p.input.age === 'kids',
   };
 }

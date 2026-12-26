@@ -8,7 +8,8 @@ import {
   type Research,
   type Settings,
 } from '../core/schema';
-import { countWords, lintScript, planFor, TONE, type Plan } from '../storytelling/structure';
+import { creatorGuide } from '../storytelling/guide';
+import { countWords, lintScript, planFor, rambling, TONE, type Plan } from '../storytelling/structure';
 import { z } from 'zod';
 import { askJson } from './llm';
 
@@ -18,15 +19,20 @@ const cast = Object.entries(CAST)
 const SYSTEM = `You write narration for an animated stickman explainer channel on YouTube. Viewers are one thumb-flick from leaving, so every line earns the next one.
 
 VOICE
-- Explain it the way you would to a sharp 12-year-old: short sentences, concrete nouns, "you". One idea per sentence.
+- Plain spoken language for the age group in the brief: short sentences, concrete nouns, "you". One idea per sentence.
 - Funny because it is specific and true, never because it is random. Understatement beats exclamation marks.
 - Written for the ear. Contractions, fragments, rhythm. Spell numbers and symbols the way they are said ("ninety percent", not "90%").
 - No greeting, no "in this video", no "let's dive in", no summary of what is coming.
 
+GET TO THE POINT
+- Viewers complain about AI videos that ramble. Every line adds a fact, a step, a turn or a laugh. If it can go without loss, it goes.
+- Give the plain answer early, in the first quarter, then earn the rest of the time with what is surprising underneath it.
+- Never stall ("but first", "before we get into that"), never recap, never say one thing twice in different words.
+
 STORY SHAPE
 1. hook: the first sentence opens a gap the viewer needs closed. A startling true claim, an uncomfortable "what if", or a scene already in trouble. At most 16 words.
 2. setup: the problem or mystery, made personal.
-3. curiosity: why it matters to this viewer, plus a promise that is only paid off later.
+3. curiosity: why it matters to this viewer, and the deeper question the plain answer opens.
 4. story: a concrete character in a concrete situation that carries the concept.
 5. explanation: one visual idea at a time. Each step answers "but wait, then how...?" from the step before.
 6. interrupt: a joke, a wrong turn, a character objecting. Roughly every 30 seconds.
@@ -68,14 +74,15 @@ export async function writeScript(
   r: Research,
   report: Report,
 ): Promise<ScriptDraft> {
-  const plan = planFor(input.duration, settings.format),
+  const system = [SYSTEM, creatorGuide()].filter(Boolean).join('\n\n'),
+    plan = planFor(input.duration, settings.format),
     brief = `${TONE(input)}\nFormat: ${formatNote(settings, input.duration)}\n\n${factSheet(r)}`;
   if (plan.chapters === 1) {
     report({ stage: 'script', message: 'Writing hooks and narration' });
     return askJson(
       ScriptDraft,
       {
-        system: SYSTEM,
+        system,
         effort: 'high',
         prompt: `${brief}\n\n${budget(plan)}\nWrite three hooks, choose the strongest, and open scene 1 with it.\nJSON shape: {${HEAD}, "scenes": [${SCENE_SHAPE}]}`,
       },
@@ -93,9 +100,9 @@ export async function writeScript(
       .min(2),
   });
   const o = await askJson(Outline, {
-    system: SYSTEM,
+    system,
     effort: 'high',
-    prompt: `${brief}\n\nPlan this video as ${plan.chapters} chapters. Each chapter ends by opening a question the next one answers. Chapter 1 contains hook, setup and curiosity; the last contains the payoff and ending.\nJSON shape: {${HEAD}, "thread": "the running story or analogy and how it develops", "chapters": [{"title": "", "goal": "", "beats": [""], "openLoop": ""}]}`,
+    prompt: `${brief}\n\nPlan this video as ${plan.chapters} chapters. Each chapter ends by opening a question the next one answers. Chapter 1 contains hook, setup, curiosity and the plain answer to the question, so nobody waits for it; the last contains the payoff and ending.\nJSON shape: {${HEAD}, "thread": "the running story or analogy and how it develops", "chapters": [{"title": "", "goal": "", "beats": [""], "openLoop": ""}]}`,
   });
   const chapters: ScriptDraft['chapters'] = [],
     scenes: ScriptScene[] = [],
@@ -115,15 +122,18 @@ export async function writeScript(
     const ch = await askJson(
       Chapter,
       {
-        system: SYSTEM,
+        system,
         effort: 'medium',
         prompt: `${brief}\n\nOUTLINE\nThread: ${o.thread}\n${o.chapters.map((q, k) => `${k + 1}. ${q.title}: ${q.goal}\n${q.beats.map((b) => `   - ${b}`).join('\n')}\n   leaves open: ${q.openLoop}`).join('\n')}\n\n${soFar ? `NARRATION SO FAR (do not repeat its jokes or explanations)\n${soFar}\n\n` : `Open with this hook: ${o.hooks[o.chosenHook]?.text}\n\n`}Write chapter ${i + 1} only: "${c.title}". About ${per} words in scenes of ${plan.wordsPerScene[0]}-${plan.wordsPerScene[1]} words, with one "interrupt" scene. ${i === 0 ? 'Scene 1 has purpose "hook".' : 'Continue mid-flow, no recap.'} ${last ? 'Include the "payoff", and finish with a scene of purpose "ending".' : 'Do not conclude the video.'}\nJSON shape: {"scenes": [${SCENE_SHAPE}]}`,
       },
       (v) => {
         const n = countWords({ scenes: v.scenes });
-        return n < cp.words * 0.8 || n > cp.words * 1.22
-          ? [`This chapter is ${n} words; it must be about ${cp.words}.`]
-          : [];
+        return [
+          ...(n < cp.words * 0.8 || n > cp.words * 1.22
+            ? [`This chapter is ${n} words; it must be about ${cp.words}.`]
+            : []),
+          ...rambling(v.scenes, scenes),
+        ].slice(0, 8);
       },
     );
     chapters.push({ title: c.title, scene: sceneId(scenes.length) });

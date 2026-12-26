@@ -18,9 +18,22 @@ import {
 } from '../core/store';
 import { resolveVideo } from '../animation-engine/resolve';
 import { approve, renderScene } from '../render';
+import { findIdeas } from '../research/ideas';
 import { closeBrowser } from '../render/engine';
 import { checks, installModels } from '../setup';
-import { createProject, listDrafts, produce, resumeDraft, sampleProject, thumbnails, writeScriptDoc } from '../studio';
+import { AGE_IDS } from '../storytelling/audience';
+import { learnVoice, readGuide } from '../storytelling/guide';
+import { youtubeDetails } from '../storytelling/youtube';
+import {
+  createProject,
+  listDrafts,
+  produce,
+  repackage,
+  resumeDraft,
+  sampleProject,
+  thumbnails,
+  writeScriptDoc,
+} from '../studio';
 import { editProject, regenerateScene, type EditResult } from '../video-editor';
 import { ensureVoices, importRecording } from '../voiceover';
 import { exportSubtitles } from '../subtitles/export';
@@ -33,7 +46,11 @@ const { values: o, positionals } = parseArgs({
     topic: { type: 'string', short: 't' },
     url: { type: 'string', short: 'u' },
     source: { type: 'string', short: 's', multiple: true },
+    age: { type: 'string' },
     audience: { type: 'string' },
+    take: { type: 'string' },
+    niche: { type: 'string' },
+    country: { type: 'string' },
     duration: { type: 'string', short: 'd' },
     format: { type: 'string', short: 'f' },
     tone: { type: 'string' },
@@ -169,8 +186,13 @@ const HELP = `${c.bold('Stickman AI Studio')}
   npm run video -- --topic "How AI Actually Works" [--duration 60s] [--format short|long]
   npm run video -- --url "https://example.com/article"
   npm run video -- --source notes.pdf --duration 3m
+      --age ${AGE_IDS.join('|')}
+      --take "your own opinion or story"
       --audience --tone --complexity simple|medium|deep --style classic|notebook|pastel|bold
       --voice michael|bella|...   --provider kokoro|elevenlabs|silent   --final   --no-render   --sample
+  npm run ideas -- [--niche "space"] [--country US] [--age teens]   what people are curious about now
+  npm run style [-- --file my-writing.docx]    your script rules, and learn your voice
+  npm run titles                               new titles, description and tags
   npm run edit -- "Make the opening hook more dramatic"
   npm run scene -- --id 4                      preview one scene
   npm run scene -- --id 4 --regenerate [-i "use a kitchen metaphor"]
@@ -197,7 +219,9 @@ async function main() {
               url: o.url,
               sourceFiles: (o.source ?? []).map((f) => path.resolve(f)),
               duration,
+              age: one('age', o.age, AGE_IDS),
               ...(o.audience && { audience: o.audience }),
+              ...(o.take && { take: o.take }),
               ...(o.tone && { tone: o.tone }),
               complexity: one('complexity', o.complexity, ['simple', 'medium', 'deep']),
             },
@@ -220,6 +244,35 @@ async function main() {
       const t = await thumbnails(p, report);
       say(`${c.bold('Thumbnails')}  ${t.map(rel).join('  ')}`);
       return;
+    }
+    case 'ideas': {
+      const { ideas } = await findIdeas(
+        {
+          niche: o.niche ?? words,
+          country: o.country?.toUpperCase(),
+          age: one('age', o.age, AGE_IDS),
+          format: one('format', o.format, ['short', 'long']),
+        },
+        report,
+      );
+      for (const [i, x] of ideas.entries()) {
+        say(`\n${i + 1}. ${c.bold(x.topic)}  ${c.dim(x.timing)}\n   ${x.angle}\n   ${c.dim(x.why)}`);
+        for (const e of x.evidence) say(`   ${c.dim(e.url)}`);
+      }
+      return say(`\nMake one: ${c.cyan('npm run video -- --topic "..."')}`);
+    }
+    case 'style': {
+      if (o.file) await learnVoice([path.resolve(o.file)], '', report);
+      const g = readGuide();
+      return say(
+        `\n${g.rules}\n\n${c.bold('Your voice')}\n${g.voice || 'Not learned yet: npm run style -- --file my-writing.docx'}`,
+      );
+    }
+    case 'titles': {
+      const y = youtubeDetails(await repackage(project(), report));
+      return say(
+        `\n${[y.title, ...y.altTitles].map((t, i) => `${i + 1}. ${t}`).join('\n')}\n\n${y.description}\n\n${y.tags.join(', ')}`,
+      );
     }
     case 'resume': {
       const drafts = listDrafts(),

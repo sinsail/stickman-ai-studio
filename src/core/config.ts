@@ -11,6 +11,8 @@ export const config = {
   projects: process.env.STUDIO_PROJECTS_DIR ?? p('projects'),
   renders: process.env.STUDIO_RENDERS_DIR ?? p('renders'),
   models: process.env.STUDIO_MODELS_DIR ?? p('models'),
+  /** The creator's own rules and voice. Private: never committed. */
+  style: process.env.STUDIO_STYLE_DIR ?? p('my-style'),
   assets: p('assets'),
   cache: p('.cache'),
   llm: {
