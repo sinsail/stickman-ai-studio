@@ -78,11 +78,17 @@ jobs:
       - run: npm ci
       - run: npm run setup
       - run: npm run video -- --sample --no-render
-      - name: Copy the voice of the free narrator
+      - name: Copy the voice of a free narrator
         shell: bash
         run: |
-          for f in projects/*/audio/*.wav; do echo "file '$PWD/$f'"; done | sed "s#'/\([a-z]\)/#'\1:/#" | head -4 > list.txt
-          ffmpeg -loglevel error -f concat -safe 0 -i list.txt me.wav
+          cat > voice-source.mts <<'END'
+          const { kokoro } = await import('./src/voiceover/local.ts');
+          const { writeWav } = await import('./src/audio/pcm.ts');
+          const a = await kokoro('Have you ever walked into a room and forgotten why you went there? You are not alone. It happens to almost everyone. Your brain simply let go of one small thought, because it was busy looking after a bigger one.', 6, 1);
+          await writeWav('me.wav', a.pcm, a.rate);
+          process.exit(0);
+          END
+          npx tsx voice-source.mts
           npm run voice -- --copy me.wav
       - name: Narrate with it and listen to every word
         shell: bash
