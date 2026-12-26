@@ -1,11 +1,20 @@
 import { CAST, EMOTIONS, MOODS } from '../core/catalog';
 import type { Report } from '../core/progress';
-import { ScriptDraft, ScriptScene, ThumbnailDef, type ProjectInput, type Research, type Settings } from '../core/schema';
+import {
+  ScriptDraft,
+  ScriptScene,
+  ThumbnailDef,
+  type ProjectInput,
+  type Research,
+  type Settings,
+} from '../core/schema';
 import { countWords, lintScript, planFor, TONE, type Plan } from '../storytelling/structure';
 import { z } from 'zod';
 import { askJson } from './llm';
 
-const cast = Object.entries(CAST).map(([k, c]) => `- ${k}: ${c.doc}`).join('\n');
+const cast = Object.entries(CAST)
+  .map(([k, c]) => `- ${k}: ${c.doc}`)
+  .join('\n');
 const SYSTEM = `You write narration for an animated stickman explainer channel on YouTube. Viewers are one thumb-flick from leaving, so every line earns the next one.
 
 VOICE
@@ -41,39 +50,98 @@ VISUALS
 "visual" is one or two sentences telling the animator what happens on screen: who does what, what changes, what the joke is. Think action, not illustration. Something must move, break, transform or go wrong. Text on screen is seasoning.`;
 
 const SCENE_SHAPE = `{"purpose": "hook|setup|curiosity|story|explanation|interrupt|payoff|ending", "lines": [{"speaker": "narrator or a cast id", "text": "", "emotion": "${EMOTIONS.join('|')}", "pause": 0}], "visual": "", "claims": [{"text": "", "kind": "verified|general-knowledge|analogy", "source": ""}]}`;
-const factSheet = (r: Research) => `RESEARCH\nCore question: ${r.coreQuestion}\n${r.summary}\nFacts:\n${r.facts.map((f) => `- [${f.confidence}${f.source ? `: ${f.source}` : ''}] ${f.text}`).join('\n')}\nMisconceptions:\n${r.misconceptions.map((x) => `- ${x}`).join('\n')}\nPossible analogies:\n${r.analogies.map((x) => `- ${x}`).join('\n')}\nSurprising:\n${r.surprising.map((x) => `- ${x}`).join('\n')}`;
-const formatNote = (s: Settings, d: number) => (s.format === 'short' ? `YouTube Short, ${d} seconds, vertical. Relentless pace: a new picture every 4-7 seconds.` : `YouTube video, ${d >= 60 ? `${d / 60} minutes` : `${d} seconds`}, widescreen. Give the big ideas room, but change the picture every 6-12 seconds.`);
-const budget = (p: Plan) => `Total narration: about ${p.words} words (${Math.round(p.words * 0.93)}-${Math.round(p.words * 1.07)}), across ${p.scenes[0]}-${p.scenes[1]} scenes of ${p.wordsPerScene[0]}-${p.wordsPerScene[1]} words. Re-hook the viewer at least every ${p.reHookEvery}. "pause" is extra silence after a line in seconds, for comic timing or weight; usually 0, up to 0.8.`;
+const factSheet = (r: Research) =>
+  `RESEARCH\nCore question: ${r.coreQuestion}\n${r.summary}\nFacts:\n${r.facts.map((f) => `- [${f.confidence}${f.source ? `: ${f.source}` : ''}] ${f.text}`).join('\n')}\nMisconceptions:\n${r.misconceptions.map((x) => `- ${x}`).join('\n')}\nPossible analogies:\n${r.analogies.map((x) => `- ${x}`).join('\n')}\nSurprising:\n${r.surprising.map((x) => `- ${x}`).join('\n')}`;
+const formatNote = (s: Settings, d: number) =>
+  s.format === 'short'
+    ? `YouTube Short, ${d} seconds, vertical. Relentless pace: a new picture every 4-7 seconds.`
+    : `YouTube video, ${d >= 60 ? `${d / 60} minutes` : `${d} seconds`}, widescreen. Give the big ideas room, but change the picture every 6-12 seconds.`;
+const budget = (p: Plan) =>
+  `Total narration: about ${p.words} words (${Math.round(p.words * 0.93)}-${Math.round(p.words * 1.07)}), across ${p.scenes[0]}-${p.scenes[1]} scenes of ${p.wordsPerScene[0]}-${p.wordsPerScene[1]} words. Re-hook the viewer at least every ${p.reHookEvery}. "pause" is extra silence after a line in seconds, for comic timing or weight; usually 0, up to 0.8.`;
 const HEAD = `"title": "under 60 characters, curiosity without lying", "altTitles": ["", ""], "bigIdea": "the takeaway in one sentence", "hooks": [{"style": "e.g. shocking claim", "text": "", "visual": ""}, 3 in total, each a different style], "chosenHook": 0, "musicMood": "${MOODS.join('|')}", "musicNotes": "", "description": "YouTube description, 2-3 sentences", "tags": [""]`;
 
-export async function writeScript(input: ProjectInput, settings: Settings, r: Research, report: Report): Promise<ScriptDraft> {
-  const plan = planFor(input.duration, settings.format), brief = `${TONE(input)}\nFormat: ${formatNote(settings, input.duration)}\n\n${factSheet(r)}`;
+export const sceneId = (index: number) => `s${String(index + 1).padStart(2, '0')}`;
+
+export async function writeScript(
+  input: ProjectInput,
+  settings: Settings,
+  r: Research,
+  report: Report,
+): Promise<ScriptDraft> {
+  const plan = planFor(input.duration, settings.format),
+    brief = `${TONE(input)}\nFormat: ${formatNote(settings, input.duration)}\n\n${factSheet(r)}`;
   if (plan.chapters === 1) {
     report({ stage: 'script', message: 'Writing hooks and narration' });
-    return askJson(ScriptDraft, { system: SYSTEM, effort: 'high', prompt: `${brief}\n\n${budget(plan)}\nWrite three hooks, choose the strongest, and open scene 1 with it.\nJSON shape: {${HEAD}, "scenes": [${SCENE_SHAPE}]}` }, (s) => lintScript(s, plan));
+    return askJson(
+      ScriptDraft,
+      {
+        system: SYSTEM,
+        effort: 'high',
+        prompt: `${brief}\n\n${budget(plan)}\nWrite three hooks, choose the strongest, and open scene 1 with it.\nJSON shape: {${HEAD}, "scenes": [${SCENE_SHAPE}]}`,
+      },
+      (s) => lintScript(s, plan),
+    );
   }
   // Long videos: outline first, then one chapter at a time so the detail holds up to the end.
   report({ stage: 'script', message: `Outlining ${plan.chapters} chapters` });
-  const Outline = ScriptDraft.omit({ scenes: true }).extend({ thread: z.string(), chapters: z.array(z.object({ title: z.string(), goal: z.string(), beats: z.array(z.string()), openLoop: z.string().default('') })).min(2) });
-  const o = await askJson(Outline, { system: SYSTEM, effort: 'high', prompt: `${brief}\n\nPlan this video as ${plan.chapters} chapters. Each chapter ends by opening a question the next one answers. Chapter 1 contains hook, setup and curiosity; the last contains the payoff and ending.\nJSON shape: {${HEAD}, "thread": "the running story or analogy and how it develops", "chapters": [{"title": "", "goal": "", "beats": [""], "openLoop": ""}]}` });
-  const scenes: ScriptScene[] = [], per = Math.round(plan.words / o.chapters.length), Chapter = z.object({ scenes: z.array(ScriptScene).min(2) });
+  const Outline = ScriptDraft.omit({ scenes: true, chapters: true }).extend({
+    thread: z.string(),
+    chapters: z
+      .array(
+        z.object({ title: z.string(), goal: z.string(), beats: z.array(z.string()), openLoop: z.string().default('') }),
+      )
+      .min(2),
+  });
+  const o = await askJson(Outline, {
+    system: SYSTEM,
+    effort: 'high',
+    prompt: `${brief}\n\nPlan this video as ${plan.chapters} chapters. Each chapter ends by opening a question the next one answers. Chapter 1 contains hook, setup and curiosity; the last contains the payoff and ending.\nJSON shape: {${HEAD}, "thread": "the running story or analogy and how it develops", "chapters": [{"title": "", "goal": "", "beats": [""], "openLoop": ""}]}`,
+  });
+  const chapters: ScriptDraft['chapters'] = [],
+    scenes: ScriptScene[] = [],
+    per = Math.round(plan.words / o.chapters.length),
+    Chapter = z.object({ scenes: z.array(ScriptScene).min(2) });
   for (const [i, c] of o.chapters.entries()) {
-    report({ stage: 'script', message: `Writing chapter ${i + 1}/${o.chapters.length}: ${c.title}`, percent: i / o.chapters.length });
-    const soFar = scenes.map((s) => s.lines.map((l) => (l.speaker === 'narrator' ? l.text : `[${l.speaker}] ${l.text}`)).join(' ')).join('\n');
-    const last = i === o.chapters.length - 1, cp = { ...plan, words: per };
-    const ch = await askJson(Chapter, {
-      system: SYSTEM, effort: 'medium',
-      prompt: `${brief}\n\nOUTLINE\nThread: ${o.thread}\n${o.chapters.map((q, k) => `${k + 1}. ${q.title}: ${q.goal}\n${q.beats.map((b) => `   - ${b}`).join('\n')}\n   leaves open: ${q.openLoop}`).join('\n')}\n\n${soFar ? `NARRATION SO FAR (do not repeat its jokes or explanations)\n${soFar}\n\n` : `Open with this hook: ${o.hooks[o.chosenHook]?.text}\n\n`}Write chapter ${i + 1} only: "${c.title}". About ${per} words in scenes of ${plan.wordsPerScene[0]}-${plan.wordsPerScene[1]} words, with one "interrupt" scene. ${i === 0 ? 'Scene 1 has purpose "hook".' : 'Continue mid-flow, no recap.'} ${last ? 'Include the "payoff", and finish with a scene of purpose "ending".' : 'Do not conclude the video.'}\nJSON shape: {"scenes": [${SCENE_SHAPE}]}`,
-    }, (v) => { const n = countWords({ scenes: v.scenes }); return n < cp.words * 0.8 || n > cp.words * 1.22 ? [`This chapter is ${n} words; it must be about ${cp.words}.`] : []; });
+    report({
+      stage: 'script',
+      message: `Writing chapter ${i + 1}/${o.chapters.length}: ${c.title}`,
+      percent: i / o.chapters.length,
+    });
+    const soFar = scenes
+      .map((s) => s.lines.map((l) => (l.speaker === 'narrator' ? l.text : `[${l.speaker}] ${l.text}`)).join(' '))
+      .join('\n');
+    const last = i === o.chapters.length - 1,
+      cp = { ...plan, words: per };
+    const ch = await askJson(
+      Chapter,
+      {
+        system: SYSTEM,
+        effort: 'medium',
+        prompt: `${brief}\n\nOUTLINE\nThread: ${o.thread}\n${o.chapters.map((q, k) => `${k + 1}. ${q.title}: ${q.goal}\n${q.beats.map((b) => `   - ${b}`).join('\n')}\n   leaves open: ${q.openLoop}`).join('\n')}\n\n${soFar ? `NARRATION SO FAR (do not repeat its jokes or explanations)\n${soFar}\n\n` : `Open with this hook: ${o.hooks[o.chosenHook]?.text}\n\n`}Write chapter ${i + 1} only: "${c.title}". About ${per} words in scenes of ${plan.wordsPerScene[0]}-${plan.wordsPerScene[1]} words, with one "interrupt" scene. ${i === 0 ? 'Scene 1 has purpose "hook".' : 'Continue mid-flow, no recap.'} ${last ? 'Include the "payoff", and finish with a scene of purpose "ending".' : 'Do not conclude the video.'}\nJSON shape: {"scenes": [${SCENE_SHAPE}]}`,
+      },
+      (v) => {
+        const n = countWords({ scenes: v.scenes });
+        return n < cp.words * 0.8 || n > cp.words * 1.22
+          ? [`This chapter is ${n} words; it must be about ${cp.words}.`]
+          : [];
+      },
+    );
+    chapters.push({ title: c.title, scene: sceneId(scenes.length) });
     scenes.push(...ch.scenes);
   }
-  return ScriptDraft.parse({ ...o, scenes });
+  return ScriptDraft.parse({ ...o, chapters, scenes });
 }
 
-export async function writeThumbnails(title: string, bigIdea: string, hook: string, props: string): Promise<ThumbnailDef[]> {
+export async function writeThumbnails(
+  title: string,
+  bigIdea: string,
+  hook: string,
+  props: string,
+): Promise<ThumbnailDef[]> {
   const T = z.object({ thumbnails: z.array(ThumbnailDef).min(3) });
   const r = await askJson(T, {
-    system: 'You design YouTube thumbnails for an animated stickman channel. A thumbnail is read in half a second at the size of a postage stamp: one face, one object, at most four words, one question in the viewer\'s head.',
+    system:
+      "You design YouTube thumbnails for an animated stickman channel. A thumbnail is read in half a second at the size of a postage stamp: one face, one object, at most four words, one question in the viewer's head.",
     effort: 'low',
     prompt: `Video: ${title}\nBig idea: ${bigIdea}\nHook: ${hook}\n\nDesign 3 thumbnails with different layouts and different angles on the idea. The headline must not repeat the title, and must be true to the video.\nLayouts: big-face (huge reaction, one prop), point (character points at a prop), versus (two props compared, character torn between them), tiny-vs-huge (small character facing a giant prop).\nBackground: yellow, orange, blue, green, red, purple, pink, teal. Expressions: shocked, surprised, scared, angry, smug, confused, laughing, dizzy, skeptical, excited. Poses: shock, surprised, shrug, panic, facepalm, think, scared, celebrate, laugh.\nCast: ${Object.keys(CAST).join(', ')}. Props: ${props}\nJSON shape: {"thumbnails": [{"layout": "", "headline": "2-4 words", "highlight": "the one word to shout", "background": "", "cast": "stix", "expression": "", "pose": "", "prop": "", "propLabel": "only for props with a label, max 8 characters", "prop2": "versus only", "prop2Label": "", "idea": "why someone clicks"}]}`,
   });

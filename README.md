@@ -6,63 +6,57 @@ Type a topic. Get an animated stickman explainer video with narration, sound eff
 npm run video -- --topic "Explain how ChatGPT actually works."
 ```
 
-## Install
+## Start on Windows
 
-You need Node 20 or newer and FFmpeg (`brew install ffmpeg`, `sudo apt install ffmpeg`, or [ffmpeg.org](https://ffmpeg.org) on Windows). `npm run setup` uses `curl` and `tar`.
-
-**On Windows**, open Command Prompt (not PowerShell, which can block `npm`), run these, then open a new Command Prompt:
-
+1. Install [Git](https://git-scm.com) if you do not have it, open Command Prompt and get the studio:
 ```bash
-winget install OpenJS.NodeJS.LTS
+git clone https://github.com/sinsail/stickman-ai-studio.git
 ```
-```bash
-winget install Git.Git
-```
-```bash
-winget install Gyan.FFmpeg
-```
+2. Open the `stickman-ai-studio` folder and double-click **Start Studio (Windows)**. It offers to install Node.js and FFmpeg if they are missing, gets itself ready, and opens the studio in your browser.
+3. In the studio, open **Setup** and press **Install voices**.
+4. Connect Claude, which writes the scripts. Install Claude Code from Command Prompt, run `claude` once to sign in, then press **Check again** in Setup:
 ```bash
 winget install Anthropic.ClaudeCode
 ```
 
-Windows support is written for but has only been tested on Linux so far. Then, on any computer, in the project folder:
+Next time, just double-click the start file. After `git pull` it updates itself.
+
+## Start on a Mac or Linux
+
+Install Node 20 or newer and FFmpeg (`brew install ffmpeg` or `sudo apt install ffmpeg`), clone the repository, then double-click `start.command` or run it:
 
 ```bash
-npm install
-```
-```bash
-npm run setup
-```
-```bash
-npm run doctor
+./start.command
 ```
 
-`setup` downloads about 600 MB of speech models that run on your computer: the Kokoro narrator, a word-timing model and Whisper. `doctor` shows what is connected.
+Everything the start file does can also be done by hand: `npm ci`, `npm run setup`, `npm start`. `npm run doctor` shows what is connected.
 
-**Claude writes the scripts and directs the scenes.** Connect it one of two ways:
+## Keys
 
-- Claude Code: if the `claude` command is installed and signed in, there is nothing to set up. The studio runs it headless.
-- Claude API:
-```bash
-ant auth login   # or set ANTHROPIC_API_KEY, ant CLI: https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart
-```
+Paste keys in **Setup**, or copy `.env.example` to `.env`. They are saved only in `.env`, never in a project or a log, and never shown again.
 
-With `ant auth login`, also set `STUDIO_LLM=anthropic`. API requests turn on Claude's server-side fallback, so a declined request is retried on another model. The default API model needs 30-day data retention on your account; choose another with `STUDIO_MODEL`.
-
-Keys belong in `.env` (copy `.env.example`). They are never written to a project, a log or the dashboard.
-
-| Optional | What it adds |
+| Key | What it is for |
 |---|---|
-| `ELEVENLABS_API_KEY` | ElevenLabs voices instead of the local narrator |
-| `STUDIO_AUDIO=elevenlabs` | ElevenLabs music and sound effects instead of the built-in synthesizer |
+| None | Claude Code writes, free voices on your computer speak, built-in music plays |
+| `ANTHROPIC_API_KEY` | Write with the Claude API instead of Claude Code |
+| `ELEVENLABS_API_KEY` | ElevenLabs voices, and optionally its music and sound effects |
 
-## Use the dashboard
+Instead of a Claude key you can sign in with `ant auth login` ([ant CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart)) and set `STUDIO_LLM=anthropic`. API requests turn on Claude's server-side fallback, so a declined request is retried on another model. The default API model needs 30-day data retention on your account; choose another with `STUDIO_MODEL`.
 
-```bash
-npm run dashboard
-```
+## Use the studio
 
-Open http://localhost:4321. Enter a topic, link or files, choose format and length, and watch it being made. Then play the video in the page, click any scene, type changes, undo, record your own voice, render, download. It listens on your computer only.
+Enter a topic, link or files, choose format and length, and press **Make the video**. You can stop at any time. If the connection drops or you reach a usage limit, the video waits under **Unfinished videos**, and **Carry on** continues without redoing what Claude already wrote.
+
+Then, in the video:
+
+- **Edit**: say what to change, or switch to one of the other two opening hooks.
+- **Under the player**: play one scene, type new words, move, copy or delete it, or ask for a different version.
+- **Look**: style, subtitles, speed, narrator, your own voice recording, music.
+- **Publish**: thumbnails, title ideas, description with chapters and sources, ready to paste.
+- **Checks** and **Versions**: quality results, and every earlier version one click away.
+- **Render final video**, watch it, download it, approve it.
+
+Deleting a video moves it to `projects/.trash`. The studio answers only your own computer.
 
 ## Use the command line
 
@@ -82,6 +76,7 @@ Open http://localhost:4321. Enter a topic, link or files, choose format and leng
 | `npm run qc` | Quality check |
 | `npm run approve` | Copy the finished video to `renders/` |
 | `npm run undo` / `redo` / `history` / `restore -- 3` | Every change is a version |
+| `npm run resume` | Carry on with a video that stopped halfway |
 | `npm run projects` | List projects. Add `--project <id>` to any command |
 
 Options for `video`: `--duration 30s|60s|3m|5m|10m|15m|20m`, `--format short|long`, `--audience`, `--tone`, `--complexity simple|medium|deep`, `--style classic|notebook|pastel|bold`, `--voice bella|sarah|michael|george|...`, `--final`, `--no-render`.
@@ -101,7 +96,7 @@ Claude picks the scenes your request is about, and only those are rewritten, re-
 ## Your own voice, music and sounds
 
 - **Voice**: record the whole script (`projects/<id>/script.md`) in one take. It is cut into scenes and every word is timed, so animation and subtitles follow you. English only.
-- **Music**: put `music.mp3` in the project folder, or `assets/music/playful.mp3` (any mood name) for all videos.
+- **Music**: choose a file under **Look**, or put `assets/music/playful.mp3` (any mood name) for all videos.
 - **Sound effects**: `assets/sounds/pop.mp3` replaces the built-in `pop`. Names are in `src/core/catalog.ts`.
 
 Use only audio you have the rights to.
@@ -127,18 +122,20 @@ Beats are pinned to words, not seconds. "The truck enters at *delivery truck*" s
 | `src/core/catalog.ts` | Every character, pose, prop, diagram, background and sound. Claude's instructions are generated from it |
 | `src/characters`, `src/components` | Artwork and Remotion components (`StickmanWalking`, `DiagramAnimation`, `CameraZoom`, ...) |
 | `src/video-editor`, `src/subtitles`, `src/thumbnail` | Plain-English editing, captions, thumbnails |
+| `src/setup` | What is installed, installing voices, saving keys |
 | `src/cli`, `src/dashboard` | The two ways to use it. Both call `src/studio.ts` |
 | `config/studio.json` | Model and voice for each character |
 | `projects/<id>` | `project.json`, `script.md`, clips, audio, `history/`, `final.mp4` |
 
 To add a prop, draw it in `src/components/Props.tsx` and describe it in `catalog.ts`. Claude can use it from then on. `npm run studio` opens Remotion Studio with sheets of every pose, face, costume and prop.
 
+Before committing, run every check (types, lint, format, tests):
+
 ```bash
-npm test
+npm run check
 ```
-```bash
-npm run typecheck
-```
+
+GitHub runs the same checks on Linux and Windows after each push. The **Test** workflow can also be started by hand from the Actions tab; it then sets the studio up on a new Windows machine and renders a whole video there.
 
 ## Before you publish
 

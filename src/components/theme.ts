@@ -1,5 +1,11 @@
 import type { Settings } from '../core/schema';
-export interface Theme { paper: string; line: string; soft: string; pattern: 'none' | 'ruled' | 'dots'; floor: string }
+export interface Theme {
+  paper: string;
+  line: string;
+  soft: string;
+  pattern: 'none' | 'ruled' | 'dots';
+  floor: string;
+}
 export const THEMES: Record<Settings['style'], Theme> = {
   classic: { paper: '#FFFEFA', line: '#C3C8D2', soft: '#EEF1F6', pattern: 'none', floor: '#F4F2EC' },
   notebook: { paper: '#FFFDF3', line: '#BAC4D4', soft: '#EDF2F8', pattern: 'ruled', floor: '#F6F3E6' },

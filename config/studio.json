@@ -3,8 +3,14 @@
   "elevenlabs": {
     "model": "eleven_multilingual_v2",
     "voices": {
-      "host": "nPczCjzI2devNBz1zQrb", "kid": "cgSgspJ2msm6clMCkdW9", "professor": "JBFqnCBsd6RMkjVDRZzb", "boss": "pqHfZKP75CvOlQylNhV4",
-      "robot": "SAz9YHcvj6GT2YYXdXww", "villain": "N2lVS1w4EtoT3dr4eOWO", "nana": "XrExE9yKIg1WjnnlVkGX", "friend": "EXAVITQu4vr4xnSDxMaL"
+      "host": "nPczCjzI2devNBz1zQrb",
+      "kid": "cgSgspJ2msm6clMCkdW9",
+      "professor": "JBFqnCBsd6RMkjVDRZzb",
+      "boss": "pqHfZKP75CvOlQylNhV4",
+      "robot": "SAz9YHcvj6GT2YYXdXww",
+      "villain": "N2lVS1w4EtoT3dr4eOWO",
+      "nana": "XrExE9yKIg1WjnnlVkGX",
+      "friend": "EXAVITQu4vr4xnSDxMaL"
     }
   },
   "kokoro": {

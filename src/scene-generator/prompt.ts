@@ -1,12 +1,36 @@
 /** The director's brief. The vocabulary is generated from the catalogue, so the model can only ask for things that exist. */
-import { BACKGROUNDS, CAMERA_ACTIONS, CAST, CHARACTER_ACTIONS, CHARACTER_MODIFIERS, COLOR_NAMES, COSTUMES, DIAGRAM_ACTIONS, DIAGRAM_TYPES, EXPRESSIONS, PROP_ACTIONS, PROP_TYPES, SFX, TEXT_POSITIONS, TEXT_STYLES, TRANSITIONS } from '../core/catalog';
+import {
+  BACKGROUNDS,
+  CAMERA_ACTIONS,
+  CAST,
+  CHARACTER_ACTIONS,
+  CHARACTER_MODIFIERS,
+  COLOR_NAMES,
+  COSTUMES,
+  DIAGRAM_ACTIONS,
+  DIAGRAM_TYPES,
+  EXPRESSIONS,
+  PROP_ACTIONS,
+  PROP_TYPES,
+  SFX,
+  TEXT_POSITIONS,
+  TEXT_STYLES,
+  TRANSITIONS,
+} from '../core/catalog';
 import type { Settings } from '../core/schema';
 import { EXAMPLES } from './examples';
 
-const list = (o: Record<string, string>) => Object.entries(o).map(([k, d]) => `- ${k}: ${d}`).join('\n');
-const names = Object.entries(PROP_TYPES).map(([k, d]) => (d === k || d.endsWith(k) ? k : `${k} (${d})`)).join(', ');
+const list = (o: Record<string, string>) =>
+  Object.entries(o)
+    .map(([k, d]) => `- ${k}: ${d}`)
+    .join('\n');
+const names = Object.entries(PROP_TYPES)
+  .map(([k, d]) => (d === k || d.endsWith(k) ? k : `${k} (${d})`))
+  .join(', ');
 
-export const directorSystem = (format: Settings['format']) => `You are the animation director of a stickman explainer channel. You turn finished narration into animated scenes, written as JSON that a renderer plays exactly. Think like a cartoonist: every line of narration becomes something that HAPPENS.
+export const directorSystem = (
+  format: Settings['format'],
+) => `You are the animation director of a stickman explainer channel. You turn finished narration into animated scenes, written as JSON that a renderer plays exactly. Think like a cartoonist: every line of narration becomes something that HAPPENS.
 
 WHAT GOOD LOOKS LIKE
 - Show the idea, then transform it. Boxes become data. A pile crushes the desk. A guess bounces off a wall. The object on screen should change state at the word that explains why.
@@ -29,13 +53,17 @@ TIMING
 Give each beat its own word. Put "start" beats on the opening pose so the first frame is already interesting.
 
 CHARACTER ACTIONS (target = character id)
-${Object.entries(CHARACTER_ACTIONS).map(([k, a]) => `- ${k}: ${a.doc}`).join('\n')}
+${Object.entries(CHARACTER_ACTIONS)
+  .map(([k, a]) => `- ${k}: ${a.doc}`)
+  .join('\n')}
 Changes that do not replace the pose:
 ${list(CHARACTER_MODIFIERS)}
 Speaking lines get talking gestures, lip-sync and a speech bubble automatically. Do not add "say" for words already in the narration.
 Expressions: ${EXPRESSIONS.join(', ')}
 Costumes: ${COSTUMES.join(', ')}
-Cast: ${Object.entries(CAST).map(([k, c]) => `${k} (${c.doc})`).join(' ')}
+Cast: ${Object.entries(CAST)
+  .map(([k, c]) => `${k} (${c.doc})`)
+  .join(' ')}
 
 PROP ACTIONS (target = prop id)
 ${list(PROP_ACTIONS)}

@@ -4,13 +4,25 @@
  */
 import type { Word } from '../core/schema';
 
-export const normWord = (w: string) => w.toLowerCase().normalize('NFKD').replace(/[^a-z0-9$%]+/g, '');
-export const tokenize = (s: string) => s.replace(/[—–]/g, ' ').split(/\s+/).filter((w) => normWord(w));
+export const normWord = (w: string) =>
+  w
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[^a-z0-9$%]+/g, '');
+export const tokenize = (s: string) =>
+  s
+    .replace(/[—–]/g, ' ')
+    .split(/\s+/)
+    .filter((w) => normWord(w));
 
 export function resolveCue(cue: string, words: Word[], duration: number): number | null {
-  let raw = cue.trim(), offset = 0;
+  let raw = cue.trim(),
+    offset = 0;
   const m = raw.match(/^(.*?)\s*([+-])\s*(\d+(?:\.\d+)?)s?$/);
-  if (m && m[1]) { raw = m[1].trim(); offset = Number(m[3]) * (m[2] === '-' ? -1 : 1); }
+  if (m && m[1]) {
+    raw = m[1].trim();
+    offset = Number(m[3]) * (m[2] === '-' ? -1 : 1);
+  }
   const fin = (t: number) => Math.min(Math.max(0, t + offset), duration);
   const low = raw.toLowerCase();
   if (low === 'start') return fin(0);
@@ -30,7 +42,10 @@ export function resolveCue(cue: string, words: Word[], duration: number): number
 }
 
 /** Speech-rate estimate used before a real voice take exists. */
-export function estimateWords(lines: { text: string; pause?: number }[], wpm = 165): { words: Word[]; duration: number } {
+export function estimateWords(
+  lines: { text: string; pause?: number }[],
+  wpm = 165,
+): { words: Word[]; duration: number } {
   const words: Word[] = [];
   const perSyl = 60 / wpm / 1.5;
   let t = 0.05;

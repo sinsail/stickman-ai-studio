@@ -1,0 +1,66 @@
+name: Test
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - name: Install FFmpeg
+        shell: bash
+        run: |
+          if [ "$RUNNER_OS" = Windows ]; then choco install ffmpeg -y --no-progress; else sudo apt-get update -q && sudo apt-get install -yq ffmpeg; fi
+      - run: npm ci
+      - run: npm run check
+
+  # Everything a new Windows user does, for real: start file, voices, a rendered video. Run it from the Actions tab.
+  windows-video:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: choco install ffmpeg -y --no-progress
+      - name: The start file opens the studio
+        shell: pwsh
+        env: { STUDIO_NO_PROMPT: 1 }
+        run: |
+          Start-Process -FilePath cmd.exe -ArgumentList '/c', '""Start Studio (Windows).bat" > start.log 2>&1"' -WindowStyle Hidden
+          foreach ($i in 1..180) {
+            try { $s = Invoke-RestMethod http://localhost:4321/api/status; break } catch { Start-Sleep 2 }
+          }
+          Get-Content start.log
+          if (-not $s) { throw 'The studio did not start.' }
+          $s.checks | Format-Table name, state, detail
+      - name: Claude Code is found
+        run: |
+          npm install -g @anthropic-ai/claude-code
+          npx tsx -e "import('./src/scriptwriter/llm.ts').then(m => { console.log(m.brain()); process.exit(m.brain() === 'claude-code' ? 0 : 1) })"
+      - run: npm run setup
+      - run: npm run video -- --sample --no-render
+      - run: npm run render
+      - run: npm run thumbnail
+      - run: npm run qc
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows-video
+          path: |
+            projects/*/final.mp4
+            projects/*/thumbnails/*.png
+          retention-days: 3

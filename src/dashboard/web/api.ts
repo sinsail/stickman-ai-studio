@@ -1,0 +1,93 @@
+/** Talking to the studio's local server. */
+import type { Project } from '../../core/schema';
+
+export interface Check {
+  id: string;
+  name: string;
+  state: 'ok' | 'missing' | 'optional';
+  detail: string;
+}
+export interface Status {
+  brain: 'anthropic' | 'claude-code' | 'offline';
+  model: string;
+  elevenlabs: boolean;
+  kokoro: boolean;
+  align: boolean;
+  voices: string[];
+  sample: boolean;
+  checks: Check[];
+  keys: { anthropic: boolean; elevenlabs: boolean };
+  cloudAudio: boolean;
+  folders: { projects: string; renders: string };
+}
+export interface Row {
+  id: string;
+  title: string;
+  format: 'short' | 'long';
+  status: Project['status'];
+  scenes: number;
+  updatedAt: string;
+  picture?: string;
+}
+export interface Draft {
+  id: string;
+  createdAt: string;
+  input: { topic: string; url?: string; duration: number };
+  error?: string;
+}
+export interface Job {
+  id: number;
+  label: string;
+  projectId?: string;
+  state: 'running' | 'done' | 'failed' | 'stopped';
+  startedAt: number;
+  log: { stage: string; message: string; percent?: number; level?: string }[];
+  message?: string;
+  changed?: string[];
+}
+export interface Media {
+  url: string;
+  current: boolean;
+  mb: number;
+}
+export interface View {
+  project: Project;
+  history: { cursor: number; entries: { version: number; at: string; note: string }[] };
+  canRedo: boolean;
+  preview: Media | null;
+  final: Media | null;
+  qc: { ok: boolean; checks: { name: string; status: string; detail: string }[] } | null;
+  thumbs: string[];
+  youtube: { title: string; altTitles: string[]; description: string; tags: string[] };
+  ownMusic: boolean;
+}
+export interface Voice {
+  id: string;
+  name: string;
+  preview?: string;
+}
+
+type Method = 'GET' | 'POST' | 'PUT' | 'DELETE';
+export async function api<T = unknown>(url: string, body?: unknown, method?: Method): Promise<T> {
+  const form = body instanceof FormData;
+  const r = await fetch(url, {
+    method: method ?? (body === undefined ? 'GET' : 'POST'),
+    ...(body !== undefined && {
+      headers: form ? undefined : { 'content-type': 'application/json' },
+      body: form ? body : JSON.stringify(body),
+    }),
+  }).catch(() => {
+    throw new Error('The studio is not running. Start it again, then reload this page.');
+  });
+  const reply = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(reply.error ?? 'Something went wrong.');
+  return reply as T;
+}
+export const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.floor(s % 60)).padStart(2, '0')}`;
+export const STATUS: Record<Project['status'], string> = {
+  draft: 'Not rendered yet',
+  previewed: 'Previewed',
+  rendered: 'Waiting for your approval',
+  approved: 'Approved',
+};
+export const errorText = (e: unknown) => (e instanceof Error ? e.message : String(e));

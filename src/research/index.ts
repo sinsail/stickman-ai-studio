@@ -6,35 +6,63 @@ import type { Report } from '../core/progress';
 import { Research, type ProjectInput } from '../core/schema';
 import { askJson, brain } from '../scriptwriter/llm';
 
-export interface Source { title: string; url: string; text: string }
-const tidy = (s: string) => s.replace(/[ \t]+/g, ' ').replace(/\n\s*\n\s*\n+/g, '\n\n').trim();
+export interface Source {
+  title: string;
+  url: string;
+  text: string;
+}
+const tidy = (s: string) =>
+  s
+    .replace(/[ \t]+/g, ' ')
+    .replace(/\n\s*\n\s*\n+/g, '\n\n')
+    .trim();
 
 export async function readUrl(url: string): Promise<Source> {
   const u = new URL(url);
   if (!/^https?:$/.test(u.protocol)) throw new Error('Only http and https links are supported.');
-  const r = await fetch(u, { headers: { 'user-agent': 'Mozilla/5.0 (compatible; StickmanStudio/1.0)', accept: 'text/html,application/pdf,text/plain;q=0.9,*/*;q=0.5' }, signal: AbortSignal.timeout(30_000) }).catch((e) => { throw new Error(`Could not reach ${u.host}: ${(e.cause ?? e).message}`); });
+  const r = await fetch(u, {
+    headers: {
+      'user-agent': 'Mozilla/5.0 (compatible; StickmanStudio/1.0)',
+      accept: 'text/html,application/pdf,text/plain;q=0.9,*/*;q=0.5',
+    },
+    signal: AbortSignal.timeout(30_000),
+  }).catch((e) => {
+    throw new Error(`Could not reach ${u.host}: ${(e.cause ?? e).message}`);
+  });
   if (!r.ok) throw new Error(`${u.host} answered ${r.status}. Paste the text into a file and use --source instead.`);
-  const type = r.headers.get('content-type') ?? '', body = Buffer.from(await r.arrayBuffer());
-  if (type.includes('pdf') || body.subarray(0, 4).toString() === '%PDF') return { title: path.basename(u.pathname), url, text: await pdfText(body) };
+  const type = r.headers.get('content-type') ?? '',
+    body = Buffer.from(await r.arrayBuffer());
+  if (type.includes('pdf') || body.subarray(0, 4).toString() === '%PDF')
+    return { title: path.basename(u.pathname), url, text: await pdfText(body) };
   const raw = body.toString('utf8');
-  if (!/html/.test(type) && !/^\s*</.test(raw)) return { title: path.basename(u.pathname) || u.host, url, text: tidy(raw) };
+  if (!/html/.test(type) && !/^\s*</.test(raw))
+    return { title: path.basename(u.pathname) || u.host, url, text: tidy(raw) };
   return { ...htmlText(raw), url };
 }
 export function htmlText(html: string) {
   const { document } = parseHTML(html);
   const a = new Readability(document as unknown as Document).parse();
   const text = tidy(a?.textContent ?? document.body?.textContent ?? '');
-  if (text.length < 200) throw new Error('That page has almost no readable text (it may need a login or JavaScript). Save the text to a file and use --source.');
+  if (text.length < 200)
+    throw new Error(
+      'That page has almost no readable text (it may need a login or JavaScript). Save the text to a file and use --source.',
+    );
   return { title: a?.title || 'Article', text };
 }
-async function pdfText(b: Buffer) { const { extractText } = await import('unpdf'); return tidy((await extractText(new Uint8Array(b), { mergePages: true })).text); }
+async function pdfText(b: Buffer) {
+  const { extractText } = await import('unpdf');
+  return tidy((await extractText(new Uint8Array(b), { mergePages: true })).text);
+}
 export async function readFile(file: string): Promise<Source> {
-  const ext = path.extname(file).toLowerCase(), b = fs.readFileSync(file), title = path.basename(file).replace(/^\d{13}-/, '');
+  const ext = path.extname(file).toLowerCase(),
+    b = fs.readFileSync(file),
+    title = path.basename(file).replace(/^\d{13}-/, '');
   let text: string;
   if (ext === '.pdf') text = await pdfText(b);
   else if (ext === '.docx') text = (await (await import('mammoth')).default.extractRawText({ buffer: b })).value;
   else if (ext === '.html' || ext === '.htm') text = htmlText(b.toString('utf8')).text;
-  else if (['.txt', '.md', '.markdown', '.csv', '.json', '.srt', '.vtt', '.rst', ''].includes(ext)) text = b.toString('utf8');
+  else if (['.txt', '.md', '.markdown', '.csv', '.json', '.srt', '.vtt', '.rst', ''].includes(ext))
+    text = b.toString('utf8');
   else throw new Error(`${ext} files are not supported. Use PDF, DOCX, HTML, Markdown or text.`);
   if (!text.trim()) throw new Error(`No text found in ${title}.`);
   return { title, url: '', text: tidy(text) };
@@ -51,21 +79,51 @@ const SHAPE = `{"summary": "3-5 sentences", "coreQuestion": "the one question th
 
 export async function research(input: ProjectInput, report: Report): Promise<{ data: Research; sources: Source[] }> {
   const sources: Source[] = [];
-  if (input.url) { report({ stage: 'research', message: `Reading ${new URL(input.url).host}` }); sources.push(await readUrl(input.url)); }
-  for (const f of input.sourceFiles) { report({ stage: 'research', message: `Reading ${path.basename(f)}` }); sources.push(await readFile(f)); }
-  if (brain() === 'offline') return { data: Research.parse({ sources: sources.map(({ title, url }) => ({ title, url })) }), sources };
-  let docs = '', used = 0;
-  for (const s of sources) {
-    const room = LIMIT - used; if (room <= 0) { report({ stage: 'research', level: 'warn', message: `${s.title} was skipped: the sources are longer than can be read at once.` }); continue; }
-    if (s.text.length > room) report({ stage: 'research', level: 'warn', message: `${s.title} is very long. Only the first ${Math.round((room / s.text.length) * 100)}% was used.` });
-    docs += `\n<source title=${JSON.stringify(s.title)} url=${JSON.stringify(s.url)}>\n${s.text.slice(0, room)}\n</source>\n`; used += s.text.length;
+  if (input.url) {
+    report({ stage: 'research', message: `Reading ${new URL(input.url).host}` });
+    sources.push(await readUrl(input.url));
   }
-  report({ stage: 'research', message: sources.length ? 'Pulling out the facts that matter' : 'Researching the topic on the web' });
+  for (const f of input.sourceFiles) {
+    report({ stage: 'research', message: `Reading ${path.basename(f)}` });
+    sources.push(await readFile(f));
+  }
+  if (brain() === 'offline')
+    return { data: Research.parse({ sources: sources.map(({ title, url }) => ({ title, url })) }), sources };
+  let docs = '',
+    used = 0;
+  for (const s of sources) {
+    const room = LIMIT - used;
+    if (room <= 0) {
+      report({
+        stage: 'research',
+        level: 'warn',
+        message: `${s.title} was skipped: the sources are longer than can be read at once.`,
+      });
+      continue;
+    }
+    if (s.text.length > room)
+      report({
+        stage: 'research',
+        level: 'warn',
+        message: `${s.title} is very long. Only the first ${Math.round((room / s.text.length) * 100)}% was used.`,
+      });
+    docs += `\n<source title=${JSON.stringify(s.title)} url=${JSON.stringify(s.url)}>\n${s.text.slice(0, room)}\n</source>\n`;
+    used += s.text.length;
+  }
+  report({
+    stage: 'research',
+    message: sources.length ? 'Pulling out the facts that matter' : 'Researching the topic on the web',
+  });
   const depth = input.duration <= 60 ? '8-12' : input.duration <= 300 ? '15-22' : '28-45';
   const data = await askJson(Research, {
-    system: SYSTEM, web: !sources.length, effort: 'medium',
+    system: SYSTEM,
+    web: !sources.length,
+    effort: 'medium',
     prompt: `Topic: ${input.topic || '(work it out from the source)'}\nAudience: ${input.audience}\nDepth: ${input.complexity}\n${docs}\n${sources.length ? 'Work from the supplied source. You may add general knowledge for context, marked as such.' : 'Search the web and open the best pages before answering. If search is unavailable, answer from general knowledge and mark it that way.'}\nCollect ${depth} facts. JSON shape:\n${SHAPE}`,
   });
-  data.sources = [...sources.map(({ title, url }) => ({ title, url })), ...data.sources.filter((s) => s.url && !sources.some((q) => q.url === s.url))];
+  data.sources = [
+    ...sources.map(({ title, url }) => ({ title, url })),
+    ...data.sources.filter((s) => s.url && !sources.some((q) => q.url === s.url)),
+  ];
   return { data, sources };
 }

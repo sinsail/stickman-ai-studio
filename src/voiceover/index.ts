@@ -3,6 +3,7 @@ import path from 'node:path';
 import os from 'node:os';
 import { CAST, type Emotion } from '../core/catalog';
 import { config } from '../core/config';
+import { checkCancelled } from '../core/job';
 import type { Report } from '../core/progress';
 import type { Project, Scene, VoiceTake, Word } from '../core/schema';
 import { hash, projectDir } from '../core/store';
@@ -15,81 +16,240 @@ import { hasModel, hear, kokoro } from './local';
 export type Provider = 'elevenlabs' | 'kokoro' | 'silent';
 export function pickProvider(p: Project): Provider {
   const want = p.settings.voice.provider;
-  if (want === 'elevenlabs' && !config.elevenlabs.key) throw new Error('ElevenLabs was chosen but ELEVENLABS_API_KEY is not set.');
+  if (want === 'elevenlabs' && !config.elevenlabs.key)
+    throw new Error('ElevenLabs was chosen but ELEVENLABS_API_KEY is not set.');
   if (want === 'kokoro' && !hasModel('kokoro')) throw new Error('The local voice is not installed. Run: npm run setup');
   if (want === 'elevenlabs' || want === 'kokoro' || want === 'silent') return want;
   return config.elevenlabs.key ? 'elevenlabs' : hasModel('kokoro') ? 'kokoro' : 'silent';
 }
-const PACE: Record<Emotion, number> = { neutral: 1, excited: 1.07, curious: 1.01, dramatic: 0.93, playful: 1.04, serious: 0.95, warm: 0.96, whisper: 0.9, urgent: 1.12, sarcastic: 0.96 };
-const PITCH: Record<string, number> = { kid: 1.17, robot: 1.06, villain: 0.88, boss: 0.92, nana: 1.03, professor: 0.99 };
-const roleOf = (scene: Scene, speaker: string) => { const cast = scene.characters.find((c) => c.id === speaker)?.cast ?? speaker; return CAST[cast]?.voice ?? 'host'; };
-const NARRATORS: Record<string, number> = { bella: 1, nicole: 2, sarah: 3, sky: 4, adam: 5, michael: 6, emma: 7, isabella: 8, george: 9, lewis: 10 };
+const PACE: Record<Emotion, number> = {
+  neutral: 1,
+  excited: 1.07,
+  curious: 1.01,
+  dramatic: 0.93,
+  playful: 1.04,
+  serious: 0.95,
+  warm: 0.96,
+  whisper: 0.9,
+  urgent: 1.12,
+  sarcastic: 0.96,
+};
+const PITCH: Record<string, number> = {
+  kid: 1.17,
+  robot: 1.06,
+  villain: 0.88,
+  boss: 0.92,
+  nana: 1.03,
+  professor: 0.99,
+};
+const roleOf = (scene: Scene, speaker: string) => {
+  const cast = scene.characters.find((c) => c.id === speaker)?.cast ?? speaker;
+  return CAST[cast]?.voice ?? 'host';
+};
+const NARRATORS: Record<string, number> = {
+  bella: 1,
+  nicole: 2,
+  sarah: 3,
+  sky: 4,
+  adam: 5,
+  michael: 6,
+  emma: 7,
+  isabella: 8,
+  george: 9,
+  lewis: 10,
+};
 export const narratorChoices = () => ({ kokoro: Object.keys(NARRATORS), elevenlabs: 'any ElevenLabs voice id' });
 
-const spoken = (s: string) => s.replace(/[*_`#]/g, '').replace(/\bA\.I\.(?=\s+[a-z])/g, 'AI').replace(/\s*[—–]\s*/g, ', ').replace(/…/g, '...').trim();
+const spoken = (s: string) =>
+  s
+    .replace(/[*_`#]/g, '')
+    .replace(/\bA\.I\.(?=\s+[a-z])/g, 'AI')
+    .replace(/\s*[—–]\s*/g, ', ')
+    .replace(/…/g, '...')
+    .trim();
 export const textKey = (s: Scene) => hash(s.lines.map((l) => [l.speaker, l.text]));
 export function takeHash(p: Project, s: Scene, provider: Provider) {
   const v = p.settings.voice;
-  return hash([3, provider, s.lines, s.lines.map((l) => (l.speaker === 'narrator' ? v.narrator : roleOf(s, l.speaker))), v.speed, p.settings.format, provider === 'elevenlabs' ? config.elevenlabs.model : '']);
+  return hash([
+    3,
+    provider,
+    s.lines,
+    s.lines.map((l) => (l.speaker === 'narrator' ? v.narrator : roleOf(s, l.speaker))),
+    v.speed,
+    p.settings.format,
+    provider === 'elevenlabs' ? config.elevenlabs.model : '',
+  ]);
 }
 
-async function speakLine(p: Project, s: Scene, i: number, provider: Provider): Promise<{ pcm: Float32Array; words: Omit<Word, 'line'>[] | null }> {
-  const l = s.lines[i], narrator = l.speaker === 'narrator', role = narrator ? 'host' : roleOf(s, l.speaker), chosen = p.settings.voice.narrator;
-  const pitch = narrator ? 1 : PITCH[role] ?? 1, speed = p.settings.voice.speed * PACE[l.emotion] * (p.settings.format === 'short' ? 1.07 : 1);
-  let pcm: Float32Array, words: Omit<Word, 'line'>[] | null = null;
+async function speakLine(
+  p: Project,
+  s: Scene,
+  i: number,
+  provider: Provider,
+): Promise<{ pcm: Float32Array; words: Omit<Word, 'line'>[] | null }> {
+  const l = s.lines[i],
+    narrator = l.speaker === 'narrator',
+    role = narrator ? 'host' : roleOf(s, l.speaker),
+    chosen = p.settings.voice.narrator;
+  const pitch = narrator ? 1 : (PITCH[role] ?? 1),
+    speed = p.settings.voice.speed * PACE[l.emotion] * (p.settings.format === 'short' ? 1.07 : 1);
+  let pcm: Float32Array,
+    words: Omit<Word, 'line'>[] | null = null;
   if (provider === 'elevenlabs') {
     const id = narrator && chosen ? chosen : config.elevenlabs.voices[role];
-    const r = await elevenSpeech(spoken(l.text), id, l.emotion, speed, { before: s.lines[i - 1]?.text, after: s.lines[i + 1]?.text });
+    const r = await elevenSpeech(spoken(l.text), id, l.emotion, speed, {
+      before: s.lines[i - 1]?.text,
+      after: s.lines[i + 1]?.text,
+    });
     const tmp = path.join(os.tmpdir(), `${hash([l, id, Math.random()])}.mp3`);
-    fs.writeFileSync(tmp, r.mp3); pcm = await decode(tmp); fs.rmSync(tmp); words = r.words;
+    fs.writeFileSync(tmp, r.mp3);
+    pcm = await decode(tmp);
+    fs.rmSync(tmp);
+    words = r.words;
   } else {
-    const sid = narrator && chosen ? NARRATORS[chosen.toLowerCase()] ?? config.kokoro.voices.host : config.kokoro.voices[role] ?? 6;
+    const sid =
+      narrator && chosen
+        ? (NARRATORS[chosen.toLowerCase()] ?? config.kokoro.voices.host)
+        : (config.kokoro.voices[role] ?? 6);
     const a = await kokoro(spoken(l.text), sid, speed / pitch);
     pcm = resample(a.pcm, a.rate * pitch, SR);
   }
-  if (role === 'robot') for (let k = 0; k < pcm.length; k++) pcm[k] = pcm[k] * (0.62 + 0.5 * Math.sin((k / SR) * 2 * Math.PI * 58)) + (k > 420 ? pcm[k - 420] * 0.28 : 0);
-  const [a, b] = bounds(pcm, SR), from = Math.max(0, a - 0.03 * SR), out = pcm.slice(from, Math.min(pcm.length, b + 0.06 * SR));
+  if (role === 'robot')
+    for (let k = 0; k < pcm.length; k++)
+      pcm[k] = pcm[k] * (0.62 + 0.5 * Math.sin((k / SR) * 2 * Math.PI * 58)) + (k > 420 ? pcm[k - 420] * 0.28 : 0);
+  const [a, b] = bounds(pcm, SR),
+    from = Math.max(0, a - 0.03 * SR),
+    out = pcm.slice(from, Math.min(pcm.length, b + 0.06 * SR));
   const gain = Math.min(6, (l.emotion === 'whisper' ? 0.07 : 0.115) / Math.max(1e-4, rmsOf(out)));
-  for (let k = 0; k < out.length; k++) { const x = out[k] * gain; out[k] = Math.abs(x) > 0.75 ? Math.sign(x) * (0.75 + 0.24 * Math.tanh((Math.abs(x) - 0.75) / 0.24)) : x; }
+  for (let k = 0; k < out.length; k++) {
+    const x = out[k] * gain;
+    out[k] = Math.abs(x) > 0.75 ? Math.sign(x) * (0.75 + 0.24 * Math.tanh((Math.abs(x) - 0.75) / 0.24)) : x;
+  }
   words = words?.map((w) => ({ ...w, s: Math.max(0, w.s - from / SR), e: Math.max(0.02, w.e - from / SR) })) ?? null;
   return { pcm: out, words };
 }
 
 export async function speakScene(p: Project, s: Scene, provider: Provider, key: string): Promise<VoiceTake> {
-  const parts: Float32Array[] = [], words: Word[] = []; let t = 0, conf = 0, aligned: VoiceTake['aligned'] = 'model';
+  const parts: Float32Array[] = [],
+    words: Word[] = [];
+  let t = 0,
+    conf = 0,
+    aligned: VoiceTake['aligned'] = 'model';
   for (let i = 0; i < s.lines.length; i++) {
-    const r = await speakLine(p, s, i, provider), dur = r.pcm.length / SR, sw = scriptWords([s.lines[i]]);
+    const r = await speakLine(p, s, i, provider),
+      dur = r.pcm.length / SR,
+      sw = scriptWords([s.lines[i]]);
     let ws: Omit<Word, 'line'>[];
-    if (r.words && r.words.length === sw.length) { ws = r.words.map((w, k) => ({ ...w, w: sw[k].w })); conf += sw.length; aligned = 'provider'; }
-    else if (hasModel('align')) { const a = alignWords(sw, await hear(resample(r.pcm, SR, 16000), 16000), 0.03, dur - 0.05); ws = a.words; conf += a.confidence * sw.length; }
-    else { const e = estimateWords([s.lines[i]]), k = dur / e.duration; ws = e.words.map((w) => ({ w: w.w, s: w.s * k, e: w.e * k })); aligned = 'estimate'; }
+    if (r.words && r.words.length === sw.length) {
+      ws = r.words.map((w, k) => ({ ...w, w: sw[k].w }));
+      conf += sw.length;
+      aligned = 'provider';
+    } else if (hasModel('align')) {
+      const a = alignWords(sw, await hear(resample(r.pcm, SR, 16000), 16000), 0.03, dur - 0.05);
+      ws = a.words;
+      conf += a.confidence * sw.length;
+    } else {
+      const e = estimateWords([s.lines[i]]),
+        k = dur / e.duration;
+      ws = e.words.map((w) => ({ w: w.w, s: w.s * k, e: w.e * k }));
+      aligned = 'estimate';
+    }
     ws.forEach((w) => words.push({ w: w.w, s: w.s + t, e: Math.min(w.e, dur) + t, line: i }));
-    const gap = i < s.lines.length - 1 ? (s.lines[i].speaker === s.lines[i + 1].speaker ? 0.1 : 0.2) + s.lines[i].pause : s.lines[i].pause;
+    const gap =
+      i < s.lines.length - 1
+        ? (s.lines[i].speaker === s.lines[i + 1].speaker ? 0.1 : 0.2) + s.lines[i].pause
+        : s.lines[i].pause;
     parts.push(r.pcm, new Float32Array(Math.round(gap * SR)));
     t += dur + Math.round(gap * SR) / SR;
   }
-  const pcm = new Float32Array(parts.reduce((n, x) => n + x.length, 0)); let o = 0; for (const x of parts) { pcm.set(x, o); o += x.length; }
+  const pcm = new Float32Array(parts.reduce((n, x) => n + x.length, 0));
+  let o = 0;
+  for (const x of parts) {
+    pcm.set(x, o);
+    o += x.length;
+  }
   const file = `audio/${key}.wav`;
   await writeWav(projectDir(p.id, file), pcm);
-  return { hash: key, file, duration: pcm.length / SR, words, provider, aligned, confidence: words.length ? conf / words.length : 0 };
+  return {
+    hash: key,
+    file,
+    duration: pcm.length / SR,
+    words,
+    provider,
+    aligned,
+    confidence: words.length ? conf / words.length : 0,
+  };
 }
 
+const speaking = new Map<string, Promise<VoiceTake>>();
+/** The player and a job may ask for the same narration at the same moment; it is spoken, and paid for, once. */
+function speakOnce(p: Project, s: Scene, provider: Provider, key: string, meta: string) {
+  const id = `${p.id}/${key}`;
+  if (!speaking.has(id))
+    speaking.set(
+      id,
+      speakScene(p, s, provider, key)
+        .then((take) => {
+          fs.writeFileSync(meta, JSON.stringify(take));
+          return take;
+        })
+        .finally(() => speaking.delete(id)),
+    );
+  return speaking.get(id)!;
+}
 /** Bring every scene's narration up to date. Only scenes whose words or voice changed are spoken again. */
 export async function ensureVoices(p: Project, report: Report, only?: string[]): Promise<string[]> {
-  const provider = pickProvider(p), changed: string[] = [], cacheDir = projectDir(p.id, 'audio');
+  const provider = pickProvider(p),
+    changed: string[] = [],
+    cacheDir = projectDir(p.id, 'audio');
   const todo = p.scenes.filter((s) => {
     if (only && !only.includes(s.id)) return false;
     const cur = p.voices[s.id];
-    if (cur?.provider === 'recording' && cur.hash.startsWith(`rec-${textKey(s)}`) && cur.file && fs.existsSync(projectDir(p.id, cur.file))) return false;
-    return !cur || cur.hash !== takeHash(p, s, provider) || (cur.file !== null && !fs.existsSync(projectDir(p.id, cur.file)));
+    if (
+      cur?.provider === 'recording' &&
+      cur.hash.startsWith(`rec-${textKey(s)}`) &&
+      cur.file &&
+      fs.existsSync(projectDir(p.id, cur.file))
+    )
+      return false;
+    return (
+      !cur || cur.hash !== takeHash(p, s, provider) || (cur.file !== null && !fs.existsSync(projectDir(p.id, cur.file)))
+    );
   });
-  if (provider === 'silent' && todo.length) report({ stage: 'voice', level: 'warn', message: 'No voice installed, so timing is estimated and the video will be silent. Run "npm run setup" or set ELEVENLABS_API_KEY.' });
+  if (provider === 'silent' && todo.length)
+    report({
+      stage: 'voice',
+      level: 'warn',
+      message:
+        'No voice installed, so timing is estimated and the video will be silent. Run "npm run setup" or set ELEVENLABS_API_KEY.',
+    });
   for (const [i, s] of todo.entries()) {
-    const key = takeHash(p, s, provider), meta = path.join(cacheDir, `${key}.json`);
-    if (p.voices[s.id]?.provider === 'recording') report({ stage: 'voice', level: 'warn', message: `${s.id} was re-worded, so your recording no longer matches. Using the generated voice there.` });
-    if (provider === 'silent') { const e = estimateWords(s.lines, 172 * p.settings.voice.speed); p.voices[s.id] = { hash: key, file: null, duration: e.duration, words: e.words, provider, aligned: 'estimate', confidence: 0 }; }
-    else if (fs.existsSync(meta) && fs.existsSync(path.join(cacheDir, `${key}.wav`))) p.voices[s.id] = JSON.parse(fs.readFileSync(meta, 'utf8'));
-    else { p.voices[s.id] = await speakScene(p, s, provider, key); fs.writeFileSync(meta, JSON.stringify(p.voices[s.id])); }
+    checkCancelled();
+    const key = takeHash(p, s, provider),
+      meta = path.join(cacheDir, `${key}.json`);
+    if (p.voices[s.id]?.provider === 'recording')
+      report({
+        stage: 'voice',
+        level: 'warn',
+        message: `${s.id} was re-worded, so your recording no longer matches. Using the generated voice there.`,
+      });
+    if (provider === 'silent') {
+      const e = estimateWords(s.lines, 172 * p.settings.voice.speed);
+      p.voices[s.id] = {
+        hash: key,
+        file: null,
+        duration: e.duration,
+        words: e.words,
+        provider,
+        aligned: 'estimate',
+        confidence: 0,
+      };
+    } else if (fs.existsSync(meta) && fs.existsSync(path.join(cacheDir, `${key}.wav`)))
+      p.voices[s.id] = JSON.parse(fs.readFileSync(meta, 'utf8'));
+    else {
+      report({ stage: 'voice', message: `Narrating ${s.id} (${i + 1}/${todo.length})`, percent: i / todo.length });
+      p.voices[s.id] = await speakOnce(p, s, provider, key, meta);
+    }
     changed.push(s.id);
     report({ stage: 'voice', message: `Narrating ${s.id} (${i + 1}/${todo.length})`, percent: (i + 1) / todo.length });
   }
@@ -103,26 +263,87 @@ export async function importRecording(p: Project, file: string, report: Report, 
   const scenes = sceneId ? p.scenes.filter((s) => s.id === sceneId) : p.scenes;
   if (!scenes.length) throw new Error(`No scene "${sceneId}".`);
   report({ stage: 'voice', message: 'Reading the recording' });
-  const pcm = await decode(file), low = resample(pcm, SR, 16000), W = 1600, heard: { w: string; s: number; e: number }[] = [];
-  const level = (i: number) => { let q = 0; for (let j = i; j < Math.min(low.length, i + W); j++) q += low[j] * low[j]; return q; };
-  for (let a = 0; a < low.length;) { // split at the quietest moment before 22 s
+  const pcm = await decode(file),
+    low = resample(pcm, SR, 16000),
+    W = 1600,
+    heard: { w: string; s: number; e: number }[] = [];
+  const level = (i: number) => {
+    let q = 0;
+    for (let j = i; j < Math.min(low.length, i + W); j++) q += low[j] * low[j];
+    return q;
+  };
+  for (let a = 0; a < low.length;) {
+    // split at the quietest moment before 22 s
     let b = Math.min(low.length, a + 22 * 16000);
-    if (b < low.length) { let best = b, q = Infinity; for (let i = a + 12 * 16000; i < b; i += W / 2) { const v = level(i); if (v < q) { q = v; best = i + W / 2; } } b = best; }
+    if (b < low.length) {
+      let best = b,
+        q = Infinity;
+      for (let i = a + 12 * 16000; i < b; i += W / 2) {
+        const v = level(i);
+        if (v < q) {
+          q = v;
+          best = i + W / 2;
+        }
+      }
+      b = best;
+    }
     for (const w of await hear(low.slice(a, b), 16000)) heard.push({ ...w, s: w.s + a / 16000, e: w.e + a / 16000 });
-    a = b; report({ stage: 'voice', message: 'Transcribing', percent: a / low.length });
+    a = b;
+    report({ stage: 'voice', message: 'Transcribing', percent: a / low.length });
   }
   const script = scenes.flatMap((s, k) => tokenize(s.lines.map((l) => l.text).join(' ')).map((w) => ({ w, line: k })));
   const { words, confidence } = alignWords(script, heard, 0, pcm.length / SR);
-  if (confidence < 0.5) throw new Error(`Only ${Math.round(confidence * 100)}% of the script was recognised in that recording. Is it the right file for this project?`);
+  if (confidence < 0.5)
+    throw new Error(
+      `Only ${Math.round(confidence * 100)}% of the script was recognised in that recording. Is it the right file for this project?`,
+    );
   for (const [k, s] of scenes.entries()) {
-    const mine = words.filter((w) => w.line === k), prev = words.filter((w) => w.line === k - 1).at(-1), next = words.find((w) => w.line === k + 1);
-    const a = Math.max(0, prev ? Math.max((prev.e + mine[0].s) / 2, mine[0].s - 0.15) : mine[0].s - 0.12), b = Math.min(pcm.length / SR, next ? Math.min((mine.at(-1)!.e + next.s) / 2 + 0.05, mine.at(-1)!.e + 0.3) : mine.at(-1)!.e + 0.3);
-    const cut = pcm.slice(Math.floor(a * SR), Math.floor(b * SR)), g = 0.115 / Math.max(1e-4, rmsOf(cut)), key = `rec-${textKey(s)}-${hash([file, fs.statSync(file).mtimeMs, a])}`;
+    const mine = words.filter((w) => w.line === k),
+      prev = words.filter((w) => w.line === k - 1).at(-1),
+      next = words.find((w) => w.line === k + 1);
+    const a = Math.max(0, prev ? Math.max((prev.e + mine[0].s) / 2, mine[0].s - 0.15) : mine[0].s - 0.12),
+      b = Math.min(
+        pcm.length / SR,
+        next ? Math.min((mine.at(-1)!.e + next.s) / 2 + 0.05, mine.at(-1)!.e + 0.3) : mine.at(-1)!.e + 0.3,
+      );
+    const cut = pcm.slice(Math.floor(a * SR), Math.floor(b * SR)),
+      g = 0.115 / Math.max(1e-4, rmsOf(cut)),
+      key = `rec-${textKey(s)}-${hash([file, fs.statSync(file).mtimeMs, a])}`;
     for (let i = 0; i < cut.length; i++) cut[i] *= Math.min(8, g);
     await writeWav(projectDir(p.id, `audio/${key}.wav`), cut);
-    let li = 0, n = 0; const counts = s.lines.map((l) => tokenize(l.text).length);
-    const ws = mine.map((w) => { while (li < counts.length - 1 && n >= counts[li]) { n = 0; li++; } n++; return { w: w.w, s: w.s - a, e: w.e - a, line: li }; });
-    p.voices[s.id] = { hash: key, file: `audio/${key}.wav`, duration: cut.length / SR, words: ws, provider: 'recording', aligned: 'model', confidence };
+    let li = 0,
+      n = 0;
+    const counts = s.lines.map((l) => tokenize(l.text).length);
+    const ws = mine.map((w) => {
+      while (li < counts.length - 1 && n >= counts[li]) {
+        n = 0;
+        li++;
+      }
+      n++;
+      return { w: w.w, s: w.s - a, e: w.e - a, line: li };
+    });
+    p.voices[s.id] = {
+      hash: key,
+      file: `audio/${key}.wav`,
+      duration: cut.length / SR,
+      words: ws,
+      provider: 'recording',
+      aligned: 'model',
+      confidence,
+    };
   }
   return confidence;
+}
+/** A short line spoken by one of the free voices, kept so it plays instantly the next time. */
+export async function voiceSample(name: string): Promise<string> {
+  const sid = NARRATORS[name.toLowerCase()];
+  if (sid === undefined) throw new Error('There is no such voice.');
+  if (!hasModel('kokoro')) throw new Error('Install the free voices first.');
+  const file = path.join(config.cache, 'voices', `${name.toLowerCase()}.wav`);
+  if (!fs.existsSync(file)) {
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    const a = await kokoro("Here's something strange. Everything you're about to see was drawn with sticks.", sid, 1);
+    await writeWav(file, resample(a.pcm, a.rate, SR));
+  }
+  return path.resolve(file);
 }

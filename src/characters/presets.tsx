@@ -9,17 +9,78 @@ import { resolveScene } from '../animation-engine/resolve';
 import { charState } from '../animation-engine/world';
 import { StickmanFigure } from './Stickman';
 
-export interface StickmanProps { cast?: string; action?: string; x?: number; toX?: number; pointAt?: number; scale?: number; facing?: 'left' | 'right'; expression?: string; costume?: string; delay?: number; expressiveness?: number }
-export const StickmanCharacter: React.FC<StickmanProps> = ({ cast = 'stix', action = 'idle', x = 50, toX, pointAt, scale = 1, facing = 'right', expression, costume, delay = 0, expressiveness = 1 }) => {
-  const f = useCurrentFrame(), { fps, width, height, durationInFrames } = useVideoConfig();
+export interface StickmanProps {
+  cast?: string;
+  action?: string;
+  x?: number;
+  toX?: number;
+  pointAt?: number;
+  scale?: number;
+  facing?: 'left' | 'right';
+  expression?: string;
+  costume?: string;
+  delay?: number;
+  expressiveness?: number;
+}
+export const StickmanCharacter: React.FC<StickmanProps> = ({
+  cast = 'stix',
+  action = 'idle',
+  x = 50,
+  toX,
+  pointAt,
+  scale = 1,
+  facing = 'right',
+  expression,
+  costume,
+  delay = 0,
+  expressiveness = 1,
+}) => {
+  const f = useCurrentFrame(),
+    { fps, width, height, durationInFrames } = useVideoConfig();
   const R = useMemo(() => {
     const settings = Settings.parse({ format: height > width ? 'short' : 'long', fps, expressiveness });
-    const scene = Scene.parse({ id: 'preset', lines: [{ text: '…' }], characters: [CharacterDef.parse({ id: 'c', cast, x, scale, facing, expression, costume })], timeline: [{ at: `${delay}s`, target: 'c', do: action, to: toX ?? pointAt, expression }] });
-    return resolveScene(scene, settings, { hash: '', file: null, duration: durationInFrames / fps, words: [], provider: 'none', aligned: 'estimate', confidence: 0 }, { index: 0, total: 1 });
-  }, [cast, action, x, toX, pointAt, scale, facing, expression, costume, delay, expressiveness, fps, width, height, durationInFrames]);
+    const scene = Scene.parse({
+      id: 'preset',
+      lines: [{ text: '…' }],
+      characters: [CharacterDef.parse({ id: 'c', cast, x, scale, facing, expression, costume })],
+      timeline: [{ at: `${delay}s`, target: 'c', do: action, to: toX ?? pointAt, expression }],
+    });
+    return resolveScene(
+      scene,
+      settings,
+      {
+        hash: '',
+        file: null,
+        duration: durationInFrames / fps,
+        words: [],
+        provider: 'none',
+        aligned: 'estimate',
+        confidence: 0,
+      },
+      { index: 0, total: 1 },
+    );
+  }, [
+    cast,
+    action,
+    x,
+    toX,
+    pointAt,
+    scale,
+    facing,
+    expression,
+    costume,
+    delay,
+    expressiveness,
+    fps,
+    width,
+    height,
+    durationInFrames,
+  ]);
   return <StickmanFigure cast={cast} state={charState(R, 'c', f / fps)} t={f / fps} />;
 };
-const preset = (action: string, extra: Partial<StickmanProps> = {}): React.FC<StickmanProps> => (p) => <StickmanCharacter action={action} {...extra} {...p} />;
+const preset =
+  (action: string, extra: Partial<StickmanProps> = {}): React.FC<StickmanProps> =>
+  (p) => <StickmanCharacter action={action} {...extra} {...p} />;
 export const StickmanWalking = preset('walk', { x: 10, toX: 85 });
 export const StickmanRunning = preset('run', { x: 5, toX: 95 });
 export const StickmanThinking = preset('think');

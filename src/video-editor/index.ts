@@ -11,12 +11,24 @@ import { quickEdit } from './rules';
 
 const maybe = <T extends z.ZodTypeAny>(s: T) => s.nullish().transform((v) => v ?? undefined);
 const Patch = z.object({
-  subtitles: maybe(z.object({ show: maybe(z.boolean()), scale: maybe(z.number()) })), tempo: maybe(z.number()), expressiveness: maybe(z.number()), backgroundDetail: maybe(z.enum(['none', 'simple', 'full'])),
-  style: maybe(z.enum(['classic', 'notebook', 'pastel', 'bold'])), voice: maybe(z.object({ narrator: maybe(z.string()), speed: maybe(z.number()) })), audio: maybe(z.object({ music: maybe(z.number()), sfx: maybe(z.number()), mood: maybe(z.enum(MOODS)) })),
+  subtitles: maybe(z.object({ show: maybe(z.boolean()), scale: maybe(z.number()) })),
+  tempo: maybe(z.number()),
+  expressiveness: maybe(z.number()),
+  backgroundDetail: maybe(z.enum(['none', 'simple', 'full'])),
+  style: maybe(z.enum(['classic', 'notebook', 'pastel', 'bold'])),
+  voice: maybe(z.object({ narrator: maybe(z.string()), speed: maybe(z.number()) })),
+  audio: maybe(z.object({ music: maybe(z.number()), sfx: maybe(z.number()), mood: maybe(z.enum(MOODS)) })),
 });
 const Op = z.object({
-  op: z.enum(['restage', 'rewrite', 'insert', 'delete', 'move']), id: maybe(z.string()), after: maybe(z.string()), purpose: maybe(z.enum(PURPOSES)),
-  lines: maybe(z.array(Line)), direction: z.string().nullish().transform((v) => v ?? ''),
+  op: z.enum(['restage', 'rewrite', 'insert', 'delete', 'move']),
+  id: maybe(z.string()),
+  after: maybe(z.string()),
+  purpose: maybe(z.enum(PURPOSES)),
+  lines: maybe(z.array(Line)),
+  direction: z
+    .string()
+    .nullish()
+    .transform((v) => v ?? ''),
 });
 const Plan = z.object({ summary: z.string(), settings: maybe(Patch), ops: z.array(Op).default([]) });
 type Plan = z.infer<typeof Plan>;
@@ -37,66 +49,173 @@ Rules
 - A new analogy must fit the video's running thread.
 - Scenes are numbered by position. Always answer with their ids.`;
 
-export interface EditResult { project: Project; summary: string; changed: string[]; removed: string[]; everyScene: boolean; version: number }
+export interface EditResult {
+  project: Project;
+  summary: string;
+  changed: string[];
+  removed: string[];
+  everyScene: boolean;
+  version: number;
+}
 export async function editProject(before: Project, request: string, report: Report): Promise<EditResult> {
-  const p: Project = structuredClone(before), quick = quickEdit(request);
-  if (quick) { quick.apply(p.settings); p.settings = Settings.parse(p.settings); return done(p, before, quick.say, request); }
-  if (brain() === 'offline') throw new Error('That edit needs Claude. Without it you can change subtitles, music, sound effects, voice speed, animation speed, expressiveness, backgrounds and style for the whole video.');
+  const p: Project = structuredClone(before),
+    quick = quickEdit(request);
+  if (quick) {
+    quick.apply(p.settings);
+    p.settings = Settings.parse(p.settings);
+    return done(p, before, quick.say, request);
+  }
+  if (brain() === 'offline')
+    throw new Error(
+      'That edit needs Claude. Without it you can change subtitles, music, sound effects, voice speed, animation speed, expressiveness, backgrounds and style for the whole video.',
+    );
   report({ stage: 'edit', message: 'Working out which scenes to change' });
-  const plan = await askJson(Plan, { system: SYSTEM, prompt: `${describe(p)}\n\nREQUEST FROM THE CREATOR\n${request}\n\nCurrent settings: ${JSON.stringify(p.settings)}\nSettings you may change: subtitles.show, subtitles.scale (0.5-2.2), tempo (animation speed 0.5-2), expressiveness (0.4-1.8), backgroundDetail (none, simple, full), style (classic, notebook, pastel, bold), voice.speed (0.6-1.6), audio.music (0-1), audio.sfx (0-1.5), audio.mood (${MOODS.join(', ')})\nSpeakers: narrator, ${Object.keys(CAST).join(', ')}. Emotions: ${EMOTIONS.join(', ')}. Purposes: ${PURPOSES.join(', ')}\nJSON shape: {"summary": "one or two plain sentences telling the creator what changes", "settings": {}, "ops": [{"op": "", "id": "", "after": "", "purpose": "", "lines": [{"speaker": "narrator", "text": "", "emotion": "", "pause": 0}], "direction": ""}]}. Leave out fields you do not need.`, effort: 'medium' }, (v) => check(v, p));
+  const plan = await askJson(
+    Plan,
+    {
+      system: SYSTEM,
+      prompt: `${describe(p)}\n\nREQUEST FROM THE CREATOR\n${request}\n\nCurrent settings: ${JSON.stringify(p.settings)}\nSettings you may change: subtitles.show, subtitles.scale (0.5-2.2), tempo (animation speed 0.5-2), expressiveness (0.4-1.8), backgroundDetail (none, simple, full), style (classic, notebook, pastel, bold), voice.speed (0.6-1.6), audio.music (0-1), audio.sfx (0-1.5), audio.mood (${MOODS.join(', ')})\nSpeakers: narrator, ${Object.keys(CAST).join(', ')}. Emotions: ${EMOTIONS.join(', ')}. Purposes: ${PURPOSES.join(', ')}\nJSON shape: {"summary": "one or two plain sentences telling the creator what changes", "settings": {}, "ops": [{"op": "", "id": "", "after": "", "purpose": "", "lines": [{"speaker": "narrator", "text": "", "emotion": "", "pause": 0}], "direction": ""}]}. Leave out fields you do not need.`,
+      effort: 'medium',
+    },
+    (v) => check(v, p),
+  );
   await applyPlan(p, plan, report);
   return done(p, before, plan.summary, request);
 }
 function check(v: Plan, p: Project): string[] {
-  const ids = new Set(p.scenes.map((s) => s.id)), out: string[] = [];
+  const ids = new Set(p.scenes.map((s) => s.id)),
+    out: string[] = [];
   for (const o of v.ops) {
     if (o.op !== 'insert' && !ids.has(o.id ?? '')) out.push(`${o.op}: there is no scene "${o.id}"`);
-    if (['insert', 'move'].includes(o.op) && o.after !== 'start' && !ids.has(o.after ?? '')) out.push(`${o.op}: "after" must be a scene id or "start"`);
+    if (['insert', 'move'].includes(o.op) && o.after !== 'start' && !ids.has(o.after ?? ''))
+      out.push(`${o.op}: "after" must be a scene id or "start"`);
     if (['insert', 'rewrite'].includes(o.op) && !o.lines?.length) out.push(`${o.op} needs "lines"`);
   }
-  if (!v.ops.length && !Object.values(v.settings ?? {}).some((x) => x !== undefined)) out.push('The plan changes nothing.');
+  if (!v.ops.length && !Object.values(v.settings ?? {}).some((x) => x !== undefined))
+    out.push('The plan changes nothing.');
   return out;
 }
 export function describe(p: Project) {
-  const v = resolveVideo(p), f = (n: number) => `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, '0')}`;
+  const v = resolveVideo(p),
+    f = (n: number) => `${Math.floor(n / 60)}:${String(Math.floor(n % 60)).padStart(2, '0')}`;
   return `VIDEO: ${p.script.title} (${p.settings.format}, ${f(v.seconds)})\nBig idea: ${p.script.bigIdea}\nSCENES\n${p.scenes.map((s, i) => `Scene ${i + 1}, id ${s.id}, ${f(v.starts[i] / p.settings.fps)}-${f((v.starts[i] + v.scenes[i].frames) / p.settings.fps)}, ${s.purpose}\n  words: ${s.lines.map((l) => `[${l.speaker}, ${l.emotion}] ${l.text}`).join(' ')}\n  on screen: ${s.visual}`).join('\n')}`;
 }
 async function applyPlan(p: Project, plan: Plan, report: Report) {
   const patch = plan.settings;
   if (patch) {
-    const s = p.settings, clean = <T extends object>(o?: T) => Object.fromEntries(Object.entries(o ?? {}).filter(([, v]) => v !== undefined));
+    const s = p.settings,
+      clean = <T extends object>(o?: T) =>
+        Object.fromEntries(Object.entries(o ?? {}).filter(([, v]) => v !== undefined));
     const { subtitles, voice, audio, ...flat } = patch;
-    const next = Settings.safeParse({ ...s, ...clean(flat), subtitles: { ...s.subtitles, ...clean(subtitles) }, voice: { ...s.voice, ...clean(voice) }, audio: { ...s.audio, ...clean(audio) } });
-    if (next.success) p.settings = next.data; else report({ stage: 'edit', level: 'warn', message: 'A settings change was out of range and was skipped.' });
+    const next = Settings.safeParse({
+      ...s,
+      ...clean(flat),
+      subtitles: { ...s.subtitles, ...clean(subtitles) },
+      voice: { ...s.voice, ...clean(voice) },
+      audio: { ...s.audio, ...clean(audio) },
+    });
+    if (next.success) p.settings = next.data;
+    else report({ stage: 'edit', level: 'warn', message: 'A settings change was out of range and was skipped.' });
   }
-  const current = Object.fromEntries(p.scenes.map((s) => [s.id, s])), words: Words[] = p.scenes.map(({ id, lines, purpose, visual, claims }) => ({ id, lines, purpose, visual, claims })), notes: Record<string, string> = {};
+  const current = Object.fromEntries(p.scenes.map((s) => [s.id, s])),
+    words: Words[] = p.scenes.map(({ id, lines, purpose, visual, claims }) => ({ id, lines, purpose, visual, claims })),
+    notes: Record<string, string> = {};
   let n = Math.max(0, ...p.scenes.map((s) => Number(s.id.replace(/\D/g, '')) || 0));
-  const place = (w: Words, after?: string) => words.splice(after === 'start' ? 0 : words.findIndex((x) => x.id === after) + 1, 0, w);
+  const place = (w: Words, after?: string) =>
+    words.splice(after === 'start' ? 0 : words.findIndex((x) => x.id === after) + 1, 0, w);
   for (const o of plan.ops) {
     const i = words.findIndex((w) => w.id === o.id);
-    if (o.op === 'delete') { if (words.length > 1 && i >= 0) words.splice(i, 1); }
-    else if (o.op === 'move') { if (i >= 0 && o.after !== o.id) place(words.splice(i, 1)[0], o.after); }
-    else if (o.op === 'insert') { const id = `s${String(++n).padStart(2, '0')}`; place({ id, purpose: o.purpose ?? 'interrupt', lines: o.lines!, visual: o.direction, claims: [] }, o.after); notes[id] = o.direction || 'New scene.'; }
-    else if (i >= 0) { if (o.op === 'rewrite') words[i] = { ...words[i], lines: o.lines!, visual: o.direction || words[i].visual }; notes[o.id!] = [notes[o.id!], o.direction].filter(Boolean).join(' ') || 'Match the new words.'; }
+    if (o.op === 'delete') {
+      if (words.length > 1 && i >= 0) words.splice(i, 1);
+    } else if (o.op === 'move') {
+      if (i >= 0 && o.after !== o.id) place(words.splice(i, 1)[0], o.after);
+    } else if (o.op === 'insert') {
+      const id = `s${String(++n).padStart(2, '0')}`;
+      place({ id, purpose: o.purpose ?? 'interrupt', lines: o.lines!, visual: o.direction, claims: [] }, o.after);
+      notes[id] = o.direction || 'New scene.';
+    } else if (i >= 0) {
+      if (o.op === 'rewrite') words[i] = { ...words[i], lines: o.lines!, visual: o.direction || words[i].visual };
+      notes[o.id!] = [notes[o.id!], o.direction].filter(Boolean).join(' ') || 'Match the new words.';
+    }
   }
   const only = Object.keys(notes).filter((id) => words.some((w) => w.id === id));
-  const fresh = only.length ? await directScenes(p.script, words, p.settings, { only, notes, current, format: p.settings.format }, report) : [];
+  const fresh = only.length
+    ? await directScenes(p.script, words, p.settings, { only, notes, current, format: p.settings.format }, report)
+    : [];
   p.scenes = words.map((w) => fresh.find((s) => s.id === w.id) ?? current[w.id]);
 }
 function done(p: Project, before: Project, summary: string, note: string): EditResult {
-  const old = new Map(before.scenes.map((s) => [s.id, JSON.stringify(s)])), changed = p.scenes.filter((s) => old.get(s.id) !== JSON.stringify(s)).map((s) => s.id);
+  const old = new Map(before.scenes.map((s) => [s.id, JSON.stringify(s)])),
+    changed = p.scenes.filter((s) => old.get(s.id) !== JSON.stringify(s)).map((s) => s.id);
   const removed = before.scenes.filter((s) => !p.scenes.some((q) => q.id === s.id)).map((s) => s.id);
-  const look = (s: Settings) => { const { audio, ...r } = s; void audio; return JSON.stringify(r); };
+  const look = (s: Settings) => {
+    const { audio, ...r } = s;
+    void audio;
+    return JSON.stringify(r);
+  };
   if (p.status !== 'draft') p.status = 'draft';
-  return { project: p, summary, changed, removed, everyScene: look(before.settings) !== look(p.settings), version: commitProject(p, note) };
+  return {
+    project: p,
+    summary,
+    changed,
+    removed,
+    everyScene: look(before.settings) !== look(p.settings),
+    version: commitProject(p, note),
+  };
 }
 /** Fresh take on one scene, optionally steered. */
-export async function regenerateScene(before: Project, id: string, instruction: string, report: Report): Promise<EditResult> {
-  const p: Project = structuredClone(before), cur = p.scenes.find((s) => s.id === id); if (!cur) throw new Error(`No scene "${id}".`);
+export async function regenerateScene(
+  before: Project,
+  id: string,
+  instruction: string,
+  report: Report,
+): Promise<EditResult> {
+  const p: Project = structuredClone(before),
+    cur = p.scenes.find((s) => s.id === id);
+  if (!cur) throw new Error(`No scene "${id}".`);
   if (brain() === 'offline') throw new Error('Regenerating a scene needs Claude (an API key or Claude Code).');
-  const words = p.scenes.map(({ lines, purpose, visual, claims, ...s }) => ({ id: s.id, lines, purpose, visual, claims }));
-  const [fresh]: Scene[] = await directScenes(p.script, words, p.settings, { only: [id], notes: { [id]: instruction || 'Take a completely different visual approach: another setting, another metaphor, better acting.' }, current: { [id]: cur }, format: p.settings.format }, report);
+  const words = p.scenes.map(({ lines, purpose, visual, claims, ...s }) => ({
+    id: s.id,
+    lines,
+    purpose,
+    visual,
+    claims,
+  }));
+  const [fresh]: Scene[] = await directScenes(
+    p.script,
+    words,
+    p.settings,
+    {
+      only: [id],
+      notes: {
+        [id]:
+          instruction ||
+          'Take a completely different visual approach: another setting, another metaphor, better acting.',
+      },
+      current: { [id]: cur },
+      format: p.settings.format,
+    },
+    report,
+  );
   p.scenes = p.scenes.map((s) => (s.id === id ? fresh : s));
-  return done(p, before, `Scene ${before.scenes.indexOf(before.scenes.find((s) => s.id === id)!) + 1} has a new version.`, `Regenerate ${id}${instruction ? `: ${instruction}` : ''}`);
+  return done(
+    p,
+    before,
+    `Scene ${before.scenes.indexOf(before.scenes.find((s) => s.id === id)!) + 1} has a new version.`,
+    `Regenerate ${id}${instruction ? `: ${instruction}` : ''}`,
+  );
 }
 export type { Scene };
+/** Open the video with another of the three hooks written for it. */
+export async function useHook(before: Project, index: number, report: Report): Promise<EditResult> {
+  const hook = before.script.hooks[index];
+  if (!hook) throw new Error('There is no such hook.');
+  if (index === before.script.chosenHook) throw new Error('The video already opens with that hook.');
+  const p = structuredClone(before);
+  p.script.chosenHook = index;
+  return editProject(
+    p,
+    `Rewrite scene 1 so the video opens with this hook instead, word for word: "${hook.text}"${hook.visual ? ` Visual idea: ${hook.visual}.` : ''} Keep scene 1 about as long as it is now. Change scene 2 only if it no longer follows on.`,
+    report,
+  );
+}
