@@ -14,8 +14,6 @@ winget install -e --id Git.Git --accept-source-agreements --accept-package-agree
 
 It installs Git, Node.js, FFmpeg, Claude Code, the free voices and voice copying, signs you in to Claude, and opens the studio. It needs about 3 GB of free space and takes a while. If Windows asks for permission, say yes. You can run the same line again to update, or to carry on if it stopped.
 
-**After that**, open the `stickman-ai-studio` folder in your user folder and double-click **Start Studio (Windows)**.
-
 <details>
 <summary>Mac or Linux</summary>
 
@@ -25,9 +23,36 @@ On a Mac with [Homebrew](https://brew.sh):
 brew install git node ffmpeg && git clone https://github.com/sinsail/stickman-ai-studio.git && cd stickman-ai-studio && ./start.command all
 ```
 
-On Linux, install Git, Node 20 or newer and FFmpeg first, then run the part from `git clone`. Scripts need [Claude Code](https://code.claude.com/docs/en/setup). Next time, run `./start.command`.
+On Linux, install Git, Node 20 or newer and FFmpeg first, then run the part from `git clone`. Scripts need [Claude Code](https://code.claude.com/docs/en/setup). After that, start it with `./start.command` or `npm start`.
 
 </details>
+
+## Start and stop the app
+
+**The easy way:** open the `stickman-ai-studio` folder in your user folder and double-click **Start Studio (Windows)**. On a Mac, double-click `start.command`.
+
+**Or with a command:** open Command Prompt and run these one after the other.
+
+```bat
+cd /d "%USERPROFILE%\stickman-ai-studio"
+```
+
+```bat
+npm start
+```
+
+The app opens in your browser at [localhost:4321](http://localhost:4321). Keep the black window open while you use it. To stop, press **Ctrl+C** in that window or close it. Your videos are saved in the `projects` folder.
+
+These commands work in the same folder:
+
+| I want to | Do this |
+|---|---|
+| Start the app | `npm start` |
+| Open it again after closing the browser tab | Go to `localhost:4321` |
+| Update to the newest version | Run `git pull`, then double-click the start file |
+| See what is missing or not working | `npm run doctor` |
+| Install voices that are missing | `npm run setup -- --all` |
+| Fix “another program is using port 4321” | Put `PORT=4400` in the `.env` file and start again |
 
 ## Make a video
 
@@ -51,6 +76,5 @@ You need a Claude account that includes Claude Code, or a Claude API key. Eleven
 
 - [Full guide](docs/GUIDE.md): every feature, every command, keys and how it works
 - [Before you publish](PUBLISHING.md): AI disclosure, voice permission and YouTube's rules
-- Something wrong? Open **Setup** in the studio, or run `npm run doctor`, to see what is missing
 
 Made with [Remotion](https://remotion.dev/license) (free for individuals and small companies), [Chatterbox](https://github.com/resemble-ai/chatterbox) and Kokoro voices.
