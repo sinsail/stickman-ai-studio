@@ -4,7 +4,7 @@ import { Emote, StickmanFigure } from '../characters/Stickman';
 import { TRANSITION_SECONDS, type ResolvedScene } from '../animation-engine/resolve';
 import { cameraAt, charState, diagramArea, jointPos, project } from '../animation-engine/world';
 import { AnimatedBackground } from './AnimatedBackground';
-import { AnimatedProps } from './AnimatedProps';
+import { AnimatedProps, PropGlow } from './AnimatedProps';
 import { AnimatedText, Subtitles } from './AnimatedText';
 import { CameraRig } from './Camera';
 import { Boil } from './Boil';
@@ -56,7 +56,9 @@ export const SceneView: React.FC<{ R: ResolvedScene; t: number }> = ({ R, t }) =
                   tempo={R.settings.tempo}
                 />
               ))}
+              <PropGlow R={R} t={t} layer="back" />
               <AnimatedProps R={R} t={t} layer="back" />
+              <PropGlow R={R} t={t} layer="front" />
               {states.map(
                 ({ id, s }) =>
                   s.visible && (

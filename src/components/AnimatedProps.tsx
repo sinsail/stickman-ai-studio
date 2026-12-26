@@ -59,6 +59,39 @@ const Art: React.FC<{
   <PropArtwork type={type} color={s.color} label={label} fill={s.fill} t={t} shapes={shapes} />
 );
 
+/** How big one of a prop's copies is drawn, in stage pixels per prop unit. */
+const unit = (R: ResolvedScene, s: PropState) => {
+  const n = Math.max(1, s.count);
+  return (R.stage.propU / 100) * s.scale * (n > 1 ? clamp(1.25 / Math.sqrt(Math.sqrt(n)), 0.45, 1) : 1);
+};
+/** The light around glowing props. It lies behind the characters, so it never washes out a face. */
+export const PropGlow: React.FC<{ R: ResolvedScene; t: number; layer: 'back' | 'front' }> = ({ R, t, layer }) => (
+  <>
+    {inLayer(R, t, layer).map((id) => {
+      const s = propState(R, id, t),
+        k = unit(R, s);
+      if (!s.visible || s.count < 1 || !s.glow) return null;
+      return (
+        <g key={id} transform={`translate(${s.x} ${s.y})`} opacity={s.opacity}>
+          <g transform={`translate(0 ${-50 * k})`} opacity={s.glowK}>
+            <circle r={78 * k} fill={color(s.glow)} opacity={0.22} />
+            <circle r={60 * k} fill={color(s.glow)} opacity={0.3} />
+            {Array.from({ length: 10 }, (_, i) => (
+              <path
+                key={i}
+                transform={`rotate(${i * 36 + t * 22})`}
+                d={`M0 ${-82 * k}v${-13 * k}`}
+                stroke={color(s.glow)}
+                strokeWidth={5 * k}
+                strokeLinecap="round"
+              />
+            ))}
+          </g>
+        </g>
+      );
+    })}
+  </>
+);
 export const AnimatedProp: React.FC<{ R: ResolvedScene; id: string; t: number }> = ({ R, id, t }) => {
   const p = R.props[id],
     s = propState(R, id, t);
@@ -66,8 +99,7 @@ export const AnimatedProp: React.FC<{ R: ResolvedScene; id: string; t: number }>
   const n = Math.max(1, s.count),
     slots = layoutSlots(n, p.def.layout),
     many = n > 1;
-  const shrink = many ? clamp(1.25 / Math.sqrt(Math.sqrt(n)), 0.45, 1) : 1;
-  const k = (R.stage.propU / 100) * s.scale * shrink,
+  const k = unit(R, s),
     local = (t - p.appear) * R.settings.tempo;
   // Ticks and crosses sit on the corner of anything with words on it, so the words stay readable.
   const worded = !many && Boolean(s.label),
@@ -84,22 +116,6 @@ export const AnimatedProp: React.FC<{ R: ResolvedScene; id: string; t: number }>
         !['cloud', 'sun', 'moon', 'planet', 'question', 'exclaim', 'arrow', 'cross', 'check'].includes(s.type) && (
           <ellipse cx={0} cy={3} rx={46 * k * s.enterK} ry={7 * k * s.enterK} fill="#1B1B1F" opacity={0.09} />
         )}
-      {s.glow && (
-        <g transform={`translate(0 ${-50 * k})`} opacity={s.glowK}>
-          <circle r={78 * k} fill={color(s.glow)} opacity={0.22} />
-          <circle r={60 * k} fill={color(s.glow)} opacity={0.3} />
-          {Array.from({ length: 10 }, (_, i) => (
-            <path
-              key={i}
-              transform={`rotate(${i * 36 + t * 22})`}
-              d={`M0 ${-82 * k}v${-13 * k}`}
-              stroke={color(s.glow)}
-              strokeWidth={5 * k}
-              strokeLinecap="round"
-            />
-          ))}
-        </g>
-      )}
       {s.explode > 0 ? (
         <g transform={`translate(0 ${-45 * k})`}>
           {Array.from({ length: 16 }, (_, i) => {
@@ -183,15 +199,17 @@ export const AnimatedProp: React.FC<{ R: ResolvedScene; id: string; t: number }>
     </g>
   );
 };
-export const AnimatedProps: React.FC<{ R: ResolvedScene; t: number; layer: 'back' | 'front' }> = ({ R, t, layer }) => {
+/** Props in hand are always in front. */
+function inLayer(R: ResolvedScene, t: number, layer: 'back' | 'front') {
   const held = (id: string) => R.props[id].events.some((e) => e.do === 'attach' && e.t <= t);
-  return (
-    <>
-      {Object.keys(R.props)
-        .filter((id) => (R.props[id].def.layer === 'front' || held(id) ? 'front' : 'back') === layer)
-        .map((id) => (
-          <AnimatedProp key={id} R={R} id={id} t={t} />
-        ))}
-    </>
+  return Object.keys(R.props).filter(
+    (id) => (R.props[id].def.layer === 'front' || held(id) ? 'front' : 'back') === layer,
   );
-};
+}
+export const AnimatedProps: React.FC<{ R: ResolvedScene; t: number; layer: 'back' | 'front' }> = ({ R, t, layer }) => (
+  <>
+    {inLayer(R, t, layer).map((id) => (
+      <AnimatedProp key={id} R={R} id={id} t={t} />
+    ))}
+  </>
+);

@@ -108,7 +108,8 @@ export async function renderVideo(p: Project, q: Quality, report: Report): Promi
     '-c:a',
     'aac',
     '-b:a',
-    '192k',
+    // At 192k the encoder can push short peaks above full scale.
+    '256k',
     '-metadata',
     `title=${p.script.title}`,
     '-t',
