@@ -41,6 +41,7 @@ WHAT GOOD LOOKS LIKE
 - Fill the frame. Unless the scene needs the whole stage, hold a zoom of 1.2 to 1.6 on whoever or whatever matters.
 - 2 to 5 objects on screen at most. Empty space is good. One focal point at a time.
 - On-screen text: 1 to 4 words, only when it lands a point. Captions already show the narration, so never repeat a sentence as text.
+- The first line of the video is captioned in large letters over two rows. In scene 1 keep faces and important objects out of the bottom quarter, and add no other text while that line is spoken.
 - Use a diagram when the narration explains structure, comparison, sequence or numbers. Otherwise act it out. Never invent numbers for a chart: only use numbers from the narration, or omit values.
 - Vary it: change background, framing and staging between neighbouring scenes. Do not put stix at x 20 talking in every scene. Reuse recurring objects so the story feels connected.
 

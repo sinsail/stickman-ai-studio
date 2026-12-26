@@ -18,6 +18,8 @@ export const Line = z.object({
   text: z.string().min(1),
   emotion: pick(EMOTIONS, 'neutral').default('neutral'),
   pause: z.number().min(0).max(3).catch(0).default(0),
+  /** Opening line only: the words highlighted in the large subtitle. */
+  punch: z.string().optional().catch(undefined),
 });
 export type Line = z.infer<typeof Line>;
 

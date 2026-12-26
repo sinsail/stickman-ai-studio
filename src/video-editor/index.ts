@@ -10,7 +10,7 @@ import { askJson, brain } from '../scriptwriter/llm';
 import { audienceNote } from '../storytelling/audience';
 import { factSheet } from '../research';
 import { creatorGuide } from '../storytelling/guide';
-import { claimsToBeExpert } from '../storytelling/structure';
+import { claimsToBeExpert, openingProblems } from '../storytelling/structure';
 import { quickEdit } from './rules';
 
 const maybe = <T extends z.ZodTypeAny>(s: T) => s.nullish().transform((v) => v ?? undefined);
@@ -51,6 +51,7 @@ Rules
 - "Direction" is concrete: who does what, when, and what the joke or metaphor is.
 - Keep the facts true and the story flowing into the next scene. Lines are written for the ear, spelled as spoken.
 - For every rewrite and insert list its factual claims. "verified" needs the number of the research fact that states it; anything else is "general-knowledge" and will be shown to the creator as unverified. Prefer facts from the research.
+- The very first line of the video is also its first subtitle, shown large. If you change it: one complete sentence, 12 words at most, that makes someone stop even with the sound off, plus "punch", the 1 to 3 words in a row that carry the surprise, copied exactly from it. No other line has "punch".
 - Use settings only for requests about the look, speed, sound or subtitles of the whole video.
 - A new analogy must fit the video's running thread.
 - Scenes are numbered by position. Always answer with their ids.`;
@@ -80,7 +81,7 @@ export async function editProject(before: Project, request: string, report: Repo
     Plan,
     {
       system: [SYSTEM, creatorGuide()].filter(Boolean).join('\n\n'),
-      prompt: `${describe(p)}\n\nWHO IT IS FOR\n${audienceNote(p.input)}\n\nREQUEST FROM THE CREATOR\n${request}\n\n${p.research ? `${factSheet(p.research)}\n\n` : ''}Current settings: ${JSON.stringify(p.settings)}\nSettings you may change: subtitles.show, subtitles.scale (0.5-2.2), tempo (animation speed 0.5-2), expressiveness (0.4-1.8), backgroundDetail (none, simple, full), style (classic, notebook, pastel, bold), voice.speed (0.6-1.6), audio.music (0-1), audio.sfx (0-1.5), audio.mood (${MOODS.join(', ')})\nSpeakers: narrator, ${Object.keys(CAST).join(', ')}. Emotions: ${EMOTIONS.join(', ')}. Purposes: ${PURPOSES.join(', ')}\nJSON shape: {"summary": "one or two plain sentences telling the creator what changes", "settings": {}, "ops": [{"op": "", "id": "", "after": "", "purpose": "", "lines": [{"speaker": "narrator", "text": "", "emotion": "", "pause": 0}], "claims": [{"text": "", "kind": "verified|general-knowledge|analogy", "fact": "F1"}], "direction": ""}]}. Leave out fields you do not need.`,
+      prompt: `${describe(p)}\n\nWHO IT IS FOR\n${audienceNote(p.input)}\n\nREQUEST FROM THE CREATOR\n${request}\n\n${p.research ? `${factSheet(p.research)}\n\n` : ''}Current settings: ${JSON.stringify(p.settings)}\nSettings you may change: subtitles.show, subtitles.scale (0.5-2.2), tempo (animation speed 0.5-2), expressiveness (0.4-1.8), backgroundDetail (none, simple, full), style (classic, notebook, pastel, bold), voice.speed (0.6-1.6), audio.music (0-1), audio.sfx (0-1.5), audio.mood (${MOODS.join(', ')})\nSpeakers: narrator, ${Object.keys(CAST).join(', ')}. Emotions: ${EMOTIONS.join(', ')}. Purposes: ${PURPOSES.join(', ')}\nJSON shape: {"summary": "one or two plain sentences telling the creator what changes", "settings": {}, "ops": [{"op": "", "id": "", "after": "", "purpose": "", "lines": [{"speaker": "narrator", "text": "", "emotion": "", "pause": 0, "punch": ""}], "claims": [{"text": "", "kind": "verified|general-knowledge|analogy", "fact": "F1"}], "direction": ""}]}. Leave out fields you do not need.`,
       effort: 'medium',
     },
     (v) => check(v, p),
@@ -98,6 +99,10 @@ function check(v: Plan, p: Project): string[] {
     if (['insert', 'rewrite'].includes(o.op) && !o.lines?.length) out.push(`${o.op} needs "lines"`);
     if (o.lines) out.push(...claimsToBeExpert([{ lines: o.lines }]));
   }
+  const opens = v.ops.find(
+    (o) => (o.op === 'rewrite' && o.id === p.scenes[0]?.id) || (o.op === 'insert' && o.after === 'start'),
+  );
+  if (opens?.lines?.length) out.push(...openingProblems([{ lines: opens.lines }]));
   if (!v.ops.length && !Object.values(v.settings ?? {}).some((x) => x !== undefined))
     out.push('The plan changes nothing.');
   return out;

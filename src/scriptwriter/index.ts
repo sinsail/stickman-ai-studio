@@ -16,6 +16,7 @@ import {
   claimsToBeExpert,
   countWords,
   lintScript,
+  openingProblems,
   planFor,
   rambling,
   TONE,
@@ -42,7 +43,7 @@ GET TO THE POINT
 - Never stall ("but first", "before we get into that"), never recap, never say one thing twice in different words.
 
 STORY SHAPE (share of the running time; purposes in this order)
-1. hook, first 30 seconds of a long video or 5 of a Short: one specific, surprising line of at most 16 words that connects to the title. Then make it about the viewer. Then promise an answer without giving it.
+1. hook, first 30 seconds of a long video or 5 of a Short: one specific, surprising line that connects to the title. Then make it about the viewer. Then promise an answer without giving it.
 2. setup, to about 25%: what most people believe, then the thing that breaks it.
 3. story and explanation, to about 50%: the study or story, and the first partial answer. One visual idea at a time.
 4. curiosity, at about 50%: a new question ("but that doesn't explain...").
@@ -51,6 +52,13 @@ STORY SHAPE (share of the running time; purposes in this order)
 7. ending: one or two lines that lead into a related video. Name an earlier video only if it is in the list you are given; otherwise leave the viewer with the next question. No goodbye.
 Put an "interrupt" (a joke, a wrong turn, a character objecting) roughly every 30 seconds. Close one question only after opening the next.
 A request to subscribe is optional: at most once, one sentence, right after a payoff.
+
+OPENING LINE
+The first line is spoken and shown as the first subtitle, in large letters. Many viewers read it with the sound off while deciding whether to stay.
+- One complete sentence, 12 words at most, in everyday words. It makes sense without the picture and without the title.
+- It is about something the viewer does, feels or believes, and it ends on the surprise. It is true and the video delivers it.
+- Every one of the three hooks follows this. Write several, read them as plain text, and keep the ones you would stop for.
+- In scene 1, give the first line "punch": the 1 to 3 words in a row that carry the surprise, copied exactly from the line. They are highlighted. No other line has it.
 
 ONE THREAD
 Pick one central analogy or running story and develop it from start to finish, instead of a new metaphor per scene. The narrator introduces it in words before using it ("think of your attention as a dog on a lead"): someone who only listens must never wonder where the dog came from.
@@ -69,14 +77,14 @@ TRUTH
 VISUALS
 "visual" is one or two sentences telling the animator what happens on screen: who does what, what changes, what the joke is. Think action, not illustration. Something must move, break, transform or go wrong. Text on screen is seasoning.`;
 
-const SCENE_SHAPE = `{"purpose": "hook|setup|curiosity|story|explanation|interrupt|payoff|ending", "lines": [{"speaker": "narrator or a cast id", "text": "", "emotion": "${EMOTIONS.join('|')}", "pause": 0}], "visual": "", "claims": [{"text": "", "kind": "verified|general-knowledge|analogy", "fact": "F1", "source": ""}]}`;
+const SCENE_SHAPE = `{"purpose": "hook|setup|curiosity|story|explanation|interrupt|payoff|ending", "lines": [{"speaker": "narrator or a cast id", "text": "", "emotion": "${EMOTIONS.join('|')}", "pause": 0, "punch": "first line of scene 1 only"}], "visual": "", "claims": [{"text": "", "kind": "verified|general-knowledge|analogy", "fact": "F1", "source": ""}]}`;
 const formatNote = (s: Settings, d: number) =>
   s.format === 'short'
     ? `YouTube Short, ${d} seconds, vertical. Relentless pace: a new picture every 4-7 seconds.`
     : `YouTube video, ${d >= 60 ? `${d / 60} minutes` : `${d} seconds`}, widescreen. Give the big ideas room, but change the picture every 6-12 seconds.`;
 const budget = (p: Plan) =>
   `Total narration: about ${p.words} words (${Math.round(p.words * 0.93)}-${Math.round(p.words * 1.07)}), across ${p.scenes[0]}-${p.scenes[1]} scenes of ${p.wordsPerScene[0]}-${p.wordsPerScene[1]} words. Re-hook the viewer at least every ${p.reHookEvery}. "pause" is extra silence after a line in seconds, for comic timing or weight; usually 0, up to 0.8.`;
-const HEAD = `"title": "under 60 characters, curiosity without lying", "altTitles": ["", ""], "bigIdea": "the takeaway in one sentence", "hooks": [{"style": "e.g. shocking claim", "text": "", "visual": ""}, 3 in total, each a different style], "chosenHook": 0, "musicMood": "${MOODS.join('|')}", "musicNotes": "", "description": "YouTube description, 2-3 sentences", "tags": [""]`;
+const HEAD = `"title": "under 60 characters, curiosity without lying", "altTitles": ["", ""], "bigIdea": "the takeaway in one sentence", "hooks": [{"style": "e.g. shocking claim", "text": "12 words at most", "visual": ""}, 3 in total, each a different style], "chosenHook": 0, "musicMood": "${MOODS.join('|')}", "musicNotes": "", "description": "YouTube description, 2-3 sentences", "tags": [""]`;
 
 export const sceneId = (index: number) => `s${String(index + 1).padStart(2, '0')}`;
 
@@ -144,6 +152,7 @@ export async function writeScript(
           ...(n < cp.words * 0.7 || n > cp.words * 1.22
             ? [`This chapter is ${n} words; it must be about ${cp.words}.`]
             : []),
+          ...(i === 0 ? openingProblems(v.scenes) : []),
           ...rambling(v.scenes, scenes),
           ...claimsToBeExpert(v.scenes),
         ].slice(0, 8);

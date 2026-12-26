@@ -2,7 +2,7 @@ import React from 'react';
 import { COLORS, color } from '../core/catalog';
 import type { ResolvedScene, TextTrack } from '../animation-engine/resolve';
 import { clamp, ease } from '../animation-engine/math';
-import { chunkWords } from '../subtitles/chunks';
+import { subtitleCards } from '../subtitles/chunks';
 import { DISPLAY, HAND } from './theme';
 
 const I = COLORS.ink;
@@ -184,10 +184,10 @@ export const AnimatedText: React.FC<{ track: TextTrack; t: number; W: number; po
 export const Subtitles: React.FC<{ R: ResolvedScene; t: number }> = ({ R, t }) => {
   const { subtitles, format } = R.settings;
   if (!subtitles.show) return null;
-  const chunk = chunkWords(R.words, format, subtitles.scale).find((c) => t >= c.s - 0.05 && t < c.e);
+  const chunk = subtitleCards(R).find((c) => t >= c.s - 0.05 && t < c.e);
   if (!chunk) return null;
   const short = format === 'short',
-    size = (short ? 92 : 60) * subtitles.scale,
+    size = (chunk.opening ? (short ? 116 : 88) : short ? 92 : 60) * subtitles.scale,
     k = ease.back((t - chunk.s + 0.05) / 0.16, 1.6);
   return (
     <div
@@ -195,7 +195,7 @@ export const Subtitles: React.FC<{ R: ResolvedScene; t: number }> = ({ R, t }) =
         position: 'absolute',
         left: R.stage.W * 0.05,
         width: R.stage.W * 0.9,
-        [short ? 'top' : 'bottom']: short ? 1450 : 40,
+        [short ? 'top' : 'bottom']: short ? (chunk.opening ? 1400 : 1450) : chunk.opening ? 32 : 40,
         display: 'flex',
         flexWrap: 'wrap',
         justifyContent: 'center',
@@ -206,7 +206,8 @@ export const Subtitles: React.FC<{ R: ResolvedScene; t: number }> = ({ R, t }) =
       }}
     >
       {chunk.words.map((w, i) => {
-        const on = t >= w.s - 0.03 && t < (chunk.words[i + 1] ? chunk.words[i + 1].s - 0.03 : w.e + 0.2);
+        const on = t >= w.s - 0.03 && t < (chunk.words[i + 1] ? chunk.words[i + 1].s - 0.03 : w.e + 0.2),
+          punch = chunk.punch?.includes(i);
         return (
           <span
             key={i}
@@ -215,7 +216,7 @@ export const Subtitles: React.FC<{ R: ResolvedScene; t: number }> = ({ R, t }) =
               fontWeight: 900,
               fontSize: size,
               color: on ? '#fff' : I,
-              background: on ? COLORS.orange : 'rgba(255,255,255,.86)',
+              background: on ? COLORS.orange : punch ? COLORS.yellow : 'rgba(255,255,255,.86)',
               borderRadius: size * 0.2,
               padding: `0 ${size * 0.13}px ${size * 0.06}px`,
               transform: on && short ? 'scale(1.07) rotate(-1.5deg)' : undefined,

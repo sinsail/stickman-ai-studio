@@ -59,6 +59,7 @@ The script then goes through a final checklist: does the first line match the ti
 
 - **My channel.** Name, topics, audience, and who hosts. Until you fill these in, the narrator stays neutral.
 - **Script rules.** The channel guide: formats, research, titles, thumbnails, hook, structure and safety. Change it as you like.
+- **The opening line** is always one short sentence that works with the sound off. It is shown as a large subtitle with its key words highlighted.
 - **My voice.** Give it something you wrote, even a whole book, and the narrator talks the way you do. The writing goes to Claude once and is not kept; only a short description of your style is saved. Use only your own writing.
 
 It is all kept in `my-style/`, which is never committed.

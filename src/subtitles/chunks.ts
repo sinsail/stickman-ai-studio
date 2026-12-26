@@ -1,13 +1,20 @@
+import { normWord } from '../animation-engine/cues';
+import type { ResolvedScene } from '../animation-engine/resolve';
 import type { Settings, Word } from '../core/schema';
 export interface Chunk {
   s: number;
   e: number;
   words: Word[];
+  /** Part of the line that opens the video, which is shown large. */
+  opening?: boolean;
+  /** Words to highlight, by position in this card. */
+  punch?: number[];
 }
 /** Group words into caption cards: tight punchy groups for Shorts, readable phrases for long-form. */
-export function chunkWords(words: Word[], format: Settings['format'], scale = 1): Chunk[] {
-  const maxChars = Math.round((format === 'short' ? 19 : 42) / Math.max(0.8, scale)),
-    maxWords = format === 'short' ? 4 : 9;
+export function chunkWords(words: Word[], format: Settings['format'], scale = 1, opening = false): Chunk[] {
+  // The opening line stays whole, so it reads as one sentence with the sound off.
+  const maxChars = Math.round((format === 'short' ? (opening ? 30 : 19) : opening ? 76 : 42) / Math.max(0.8, scale)),
+    maxWords = format === 'short' ? (opening ? 7 : 4) : opening ? 16 : 9;
   const out: Chunk[] = [];
   let cur: Word[] = [];
   const flush = () => {
@@ -24,7 +31,7 @@ export function chunkWords(words: Word[], format: Settings['format'], scale = 1)
         w.line !== prev.line ||
         w.s - prev.e > 0.55 ||
         /[.!?]["')]*$/.test(prev.w) ||
-        (format === 'long' && /[,;:—]$/.test(prev.w) && len > maxChars * 0.5))
+        (format === 'long' && !opening && /[,;:—]$/.test(prev.w) && len > maxChars * 0.5))
     )
       flush();
     cur.push(w);
@@ -46,8 +53,45 @@ export function chunkWords(words: Word[], format: Settings['format'], scale = 1)
       out.splice(i, 1);
     }
   }
-  // Cards stay up until the next one so captions never flicker.
+  return hold(out);
+}
+/** Cards stay up until the next one so captions never flicker. */
+function hold(out: Chunk[]) {
   for (let i = 0; i < out.length; i++)
     out[i].e = i + 1 < out.length ? (out[i + 1].s - out[i].e < 0.6 ? out[i + 1].s : out[i].e + 0.35) : out[i].e + 0.35;
   return out;
+}
+/** Sentences of the first line that start within this many seconds count as the opening. */
+const OPENING = 5;
+/** The subtitle cards of one scene, as drawn: the line that opens the video is large, the rest is normal. */
+export function subtitleCards(R: Pick<ResolvedScene, 'index' | 'words' | 'settings' | 'scene'>): Chunk[] {
+  const { format, subtitles } = R.settings;
+  let n = 0;
+  if (R.index === 0)
+    for (let i = 0; i < R.words.length && R.words[i].line === 0; i++)
+      if (R.words[i].s < OPENING || n > i) {
+        n = i + 1;
+        while (n < R.words.length && R.words[n].line === 0 && !/[.!?]["')]*$/.test(R.words[n - 1].w)) n++;
+        i = n - 1;
+      }
+  if (!n) return chunkWords(R.words, format, subtitles.scale);
+  const first = R.words.slice(0, n),
+    want = (R.scene.lines[0].punch ?? '').split(/\s+/).map(normWord).filter(Boolean),
+    at = want.length
+      ? first.findIndex((_, i) => want.every((w, k) => first[i + k] && normWord(first[i + k].w) === w))
+      : -1;
+  let k = 0;
+  const cards = chunkWords(first, format, subtitles.scale, true).map((c) => {
+    const from = k;
+    k += c.words.length;
+    return {
+      ...c,
+      opening: true,
+      punch: at < 0 ? [] : c.words.flatMap((_, i) => (from + i >= at && from + i < at + want.length ? [i] : [])),
+    };
+  });
+  for (const c of cards) c.e = c.words.at(-1)!.e;
+  const rest = chunkWords(R.words.slice(n), format, subtitles.scale);
+  for (const c of rest) c.e = c.words.at(-1)!.e;
+  return hold([...cards, ...rest]);
 }

@@ -33,6 +33,7 @@ export function withLines(before: Scene, edits: LineEdit[]): Scene {
         ? (e.emotion as Emotion)
         : (before.lines[i]?.emotion ?? 'neutral'),
       pause: before.lines[i]?.pause ?? 0,
+      ...(before.lines[i]?.punch ? { punch: before.lines[i].punch } : {}),
     }))
     .filter((l) => l.text);
   if (!scene.lines.length) throw new Error('A scene needs at least one line. Delete the scene to remove it.');

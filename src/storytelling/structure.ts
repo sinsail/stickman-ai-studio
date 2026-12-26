@@ -79,14 +79,29 @@ export const claimsToBeExpert = (scenes: Pick<ScriptScene, 'lines'>[]) =>
     .map((x) => `"${x}": nobody in the video may claim to be an expert.`);
 /** Where a purpose first appears, as a number of words spoken before it. */
 const wordsBefore = (s: Pick<ScriptDraft, 'scenes'>, i: number) => countWords({ scenes: s.scenes.slice(0, i) });
-export function lintScript(s: ScriptDraft, plan: Plan, most = 8): string[] {
-  const out: string[] = [],
-    first = s.scenes[0]?.lines[0]?.text ?? '';
+const firstSentence = (t: string) => t.trim().split(/(?<=[.!?])\s+/)[0];
+const plain = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '');
+/** The line that opens the video is spoken and shown as the first, large subtitle. Every script and every edit has to pass this. */
+export function openingProblems(scenes: Pick<ScriptScene, 'lines'>[]): string[] {
+  const line = scenes[0]?.lines[0],
+    out: string[] = [];
+  if (!line) return out;
   for (const [re, why] of BANNED)
-    if (re.test(first)) out.push(`The first line ${why}. Start in the middle of something surprising.`);
-  const opening = first.split(/(?<=[.!?])\s/)[0].split(/\s+/).length;
-  if (opening > 18)
-    out.push(`The first sentence has ${opening} words. It must land within 5 seconds: 16 words at most.`);
+    if (re.test(line.text)) out.push(`The first line ${why}. Start in the middle of something surprising.`);
+  const n = firstSentence(line.text).split(/\s+/).length;
+  if (n > 14)
+    out.push(
+      `The first sentence has ${n} words. It is the first subtitle and must be read at a glance: one complete sentence of 12 words at most.`,
+    );
+  const punch = plain(line.punch ?? '').trim();
+  if (!punch || punch.split(/\s+/).length > 3 || !` ${plain(line.text)} `.includes(` ${punch} `))
+    out.push(
+      'The first line needs "punch": the 1 to 3 words in a row that carry the surprise, copied exactly from it.',
+    );
+  return out;
+}
+export function lintScript(s: ScriptDraft, plan: Plan, most = 8): string[] {
+  const out: string[] = openingProblems(s.scenes);
   if (s.scenes[0]?.purpose !== 'hook') out.push('Scene 1 must have purpose "hook".');
   if (!s.scenes.some((q) => q.purpose === 'payoff')) out.push('No scene has purpose "payoff".');
   if (s.scenes.at(-1)?.purpose !== 'ending') out.push('The last scene must have purpose "ending".');

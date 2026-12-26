@@ -73,7 +73,8 @@ export function takeHash(p: Project, s: Scene, provider: Provider) {
   return hash([
     3,
     provider,
-    s.lines,
+    // The highlight is only drawn: changing it must not record the line again.
+    s.lines.map((l) => ({ ...l, punch: undefined })),
     s.lines.map((l) => (l.speaker === 'narrator' ? v.narrator : roleOf(s, l.speaker))),
     v.speed,
     p.settings.format,

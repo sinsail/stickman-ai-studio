@@ -25,6 +25,7 @@ export const CHECKLIST = [
   'No claim is stronger than its evidence',
   'The script sounds natural read aloud',
   'It does not feel like a copy of an earlier video',
+  'The first line makes you stop, even with the sound off',
 ] as const;
 const Reply = z.object({
   checks: z
@@ -60,6 +61,7 @@ export async function finalCheck(
       system: `You are the last reader before a script is produced. You are strict and fair: you did not write it. Go through the checklist, and for every point that fails rewrite the lines of the scenes that cause it.
 - Compare each spoken claim with the numbered facts. A claim that says more than its fact, turns "linked to" into "causes", or has no fact behind it is softened or cut. If a scene keeps a claim that no fact supports, its kind is "general-knowledge", never "verified".
 - Point 7 also fails when a running comparison is used before the narrator has introduced it in words. Someone who only listens must follow it.
+- Point 9: the first line is also the first subtitle, shown large. Read it alone, as text. It fails when it is vague, flat, needs the picture to make sense, or has more than 12 words. If you rewrite it, set "punch" to the 1 to 3 words in a row that carry the surprise, copied exactly from it. If you rewrite scene 1 for another reason, keep its punch.
 - Change as little as possible. Keep the voice, the jokes and about the same number of words. Do not touch scenes that are fine.
 - Do not report a point as failed because of taste.
 
@@ -68,11 +70,11 @@ ${creatorGuide()}`,
       prompt: `${TONE(input)}\nTitle: ${input.title || script.title}\nLength: ${input.duration} seconds\n\n${factSheet(r)}\n\n${pastVideos()}\n\nSCRIPT\n${script.scenes
         .map(
           (s, i) =>
-            `${i + 1}. (${s.purpose}) ${s.lines.map((l) => (l.speaker === 'narrator' ? l.text : `[${l.speaker}] ${l.text}`)).join(' ')}\n   claims: ${JSON.stringify(s.claims)}`,
+            `${i + 1}. (${s.purpose}) ${s.lines.map((l) => (l.speaker === 'narrator' ? l.text : `[${l.speaker}] ${l.text}`)).join(' ')}${s.lines[0].punch ? `\n   punch: ${s.lines[0].punch}` : ''}\n   claims: ${JSON.stringify(s.claims)}`,
         )
         .join(
           '\n',
-        )}\n\nFINAL CHECKLIST\n${CHECKLIST.map((c, i) => `${i + 1}. ${c}`).join('\n')}\n"The opening" is the first 30 seconds, or the first third of a Short.\nJSON shape: {"checks": [{"n": 1, "ok": true, "note": "only when it fails: what was wrong, in one plain sentence for the owner"}, all ${CHECKLIST.length}], "fixes": [{"n": 6, "scene": 1, "lines": [{"speaker": "narrator", "text": "", "emotion": "neutral", "pause": 0}], "claims": [{"text": "", "kind": "verified|general-knowledge|analogy", "fact": "F1", "source": ""}]}]}`,
+        )}\n\nFINAL CHECKLIST\n${CHECKLIST.map((c, i) => `${i + 1}. ${c}`).join('\n')}\n"The opening" is the first 30 seconds, or the first third of a Short.\nJSON shape: {"checks": [{"n": 1, "ok": true, "note": "only when it fails: what was wrong, in one plain sentence for the owner"}, all ${CHECKLIST.length}], "fixes": [{"n": 6, "scene": 1, "lines": [{"speaker": "narrator", "text": "", "emotion": "neutral", "pause": 0, "punch": "first line of scene 1 only"}], "claims": [{"text": "", "kind": "verified|general-knowledge|analogy", "fact": "F1", "source": ""}]}]}`,
     },
     (v) => v.fixes.filter((f) => f.scene > script.scenes.length).map((f) => `There is no scene ${f.scene}.`),
   );

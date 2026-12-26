@@ -27,6 +27,9 @@ THUMBNAIL
 
 HOOK (first 30 seconds)
 - 0-5 seconds: one specific, surprising line that connects directly to the title. No logo, greeting or "in this video".
+- That first line is also the first subtitle, shown large. Most people see it before they hear it, so it must stop them with the sound off: one complete sentence, 12 words at most, everyday words, clear without the picture.
+- Build it on something the viewer does or believes, and end on the surprise. "You read the whole page. Your brain read none of it." beats "Attention is a complex process."
+- Pick the 1 to 3 words that carry the surprise. They are highlighted in the subtitle.
 - 5-15 seconds: make it about the viewer.
 - 15-30 seconds: promise an answer without giving it yet.
 

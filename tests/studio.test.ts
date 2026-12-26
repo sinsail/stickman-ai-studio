@@ -222,7 +222,7 @@ test('a video starts with a pitch, and nothing is made until the owner chooses',
   assert.doesNotMatch(JSON.stringify(p.scenes[2].lines), /doctor/);
   assert.deepEqual(
     p.checks.map((c: any) => c.state),
-    ['pass', 'look', 'pass', 'pass', 'fixed', 'pass', 'look', 'pass'],
+    ['pass', 'look', 'pass', 'pass', 'fixed', 'pass', 'look', 'pass', 'pass'],
   );
   const doc = fs.readFileSync(path.join(dir, 'projects', p.id, 'script.md'), 'utf8');
   assert.deepEqual(

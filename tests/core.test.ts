@@ -9,13 +9,13 @@ const { resolveCue, estimateWords, tokenize } = await import('../src/animation-e
 const { resolveScene, resolveVideo } = await import('../src/animation-engine/resolve');
 const { charState, propState, cameraAt } = await import('../src/animation-engine/world');
 const { alignWords } = await import('../src/voiceover/align');
-const { chunkWords } = await import('../src/subtitles/chunks');
+const { chunkWords, subtitleCards } = await import('../src/subtitles/chunks');
 const { normalizeScene, sceneProblems } = await import('../src/scene-generator');
 const { heuristicVisual } = await import('../src/scene-generator/heuristic');
 const { quickEdit } = await import('../src/video-editor/rules');
 const { editProject } = await import('../src/video-editor');
 const { extractJson } = await import('../src/scriptwriter/llm');
-const { lintScript, planFor } = await import('../src/storytelling/structure');
+const { lintScript, openingProblems, planFor } = await import('../src/storytelling/structure');
 const { Project, Scene, ScriptDraft, Settings } = await import('../src/core/schema');
 const { commitProject, loadProject, undo, redo, history, projectDir } = await import('../src/core/store');
 const { clipKey } = await import('../src/render');
@@ -113,6 +113,47 @@ test('captions keep every word in order and never overlap', () => {
     for (let i = 1; i < c.length; i++) assert.ok(c[i].s >= c[i - 1].e - 1e-9);
   }
   assert.ok(captions(make()).every((c, i, a) => c.e > c.s && (!i || c.s >= a[i - 1].e - 1e-6)));
+});
+test('the opening line is one large card with its key words marked', () => {
+  const text =
+      'You read the whole page, and your brain read none of it. So where did it go? Nobody saw it leave the room.',
+    scene = Scene.parse({
+      id: 's01',
+      lines: [
+        { text, punch: 'none of it' },
+        { speaker: 'stix', text: 'Not me.' },
+      ],
+    });
+  const { words } = estimateWords(scene.lines);
+  for (const format of ['long', 'short'] as const) {
+    const settings = Settings.parse({ format }),
+      cards = subtitleCards({ index: 0, scene, settings, words });
+    assert.deepEqual(
+      cards.flatMap((c) => c.words),
+      words,
+    );
+    for (let i = 1; i < cards.length; i++) assert.ok(cards[i].s >= cards[i - 1].e - 1e-9);
+    assert.equal(cards.flatMap((c) => (c.punch ?? []).map((i) => c.words[i].w)).join(' '), 'none of it.');
+    assert.ok(cards[0].opening && !cards.at(-1)!.opening);
+    if (format === 'long') assert.equal(cards[0].words.length, 12);
+    assert.ok(!subtitleCards({ index: 1, scene, settings, words }).some((c) => c.opening));
+  }
+});
+test('the opening line has to work as a subtitle', () => {
+  const check = (text: string, punch?: string) =>
+    openingProblems([{ lines: Scene.shape.lines.parse([{ text, punch }]) }]);
+  assert.deepEqual(check('You read the whole page. Your brain read none of it.', 'none of it'), []);
+  assert.match(check('You read the whole page.')[0], /needs "punch"/);
+  assert.match(check('You read the whole page.', 'every page')[0], /needs "punch"/);
+  assert.match(check('You read the whole page.', 'read the whole page')[0], /needs "punch"/);
+  assert.match(check('Welcome back, today is strange.', 'strange')[0], /announc|greeting/);
+  assert.match(
+    check(
+      'Attention is a complex process that involves several regions of the brain working together at once.',
+      'brain',
+    )[0],
+    /12 words/,
+  );
 });
 test('invented props and speakers are repaired, not crashed on', () => {
   const s = Scene.parse({

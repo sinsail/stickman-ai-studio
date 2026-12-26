@@ -15,7 +15,7 @@ import { similarity } from '../voiceover/align';
 import { sceneProblems } from '../scene-generator/validate';
 import { pickProvider, takeHash } from '../voiceover';
 import { hasModel, transcribe } from '../voiceover/local';
-import { chunkWords } from '../subtitles/chunks';
+import { subtitleCards } from '../subtitles/chunks';
 
 export interface Check {
   name: string;
@@ -94,7 +94,7 @@ export async function checkProject(p: Project, report: Report, o: { listen?: boo
 
   const subs: string[] = [];
   v.scenes.forEach((R, i) => {
-    const c = chunkWords(R.words, p.settings.format, p.settings.subtitles.scale);
+    const c = subtitleCards(R);
     c.forEach((q, k) => {
       const cps = q.words.map((w) => w.w).join(' ').length / Math.max(0.1, (c[k + 1]?.s ?? R.duration) - q.s);
       if (cps > 32) subs.push(`${num(i)} "${q.words.map((w) => w.w).join(' ')}" flashes by`);

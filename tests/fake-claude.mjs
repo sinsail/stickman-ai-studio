@@ -69,7 +69,7 @@ if (kind === 'pitch')
   });
 if (kind === 'check')
   reply({
-    checks: Array.from({ length: 8 }, (_, i) => ({ n: i + 1, ok: ![2, 5, 7].includes(i + 1), note: `note ${i + 1}` })),
+    checks: Array.from({ length: 9 }, (_, i) => ({ n: i + 1, ok: ![2, 5, 7].includes(i + 1), note: `note ${i + 1}` })),
     fixes: [
       {
         n: 5,
@@ -126,7 +126,14 @@ if (kind === 'thumbnails') reply({ thumbnails: sample.thumbnails });
 if (kind === 'script')
   reply({
     ...sample.script,
-    scenes: sample.scenes.map(({ purpose, lines, visual, claims }) => ({ purpose, lines, visual, claims })),
+    scenes: sample.scenes.map(({ purpose, lines, visual, claims }, i) => ({
+      purpose,
+      lines: i
+        ? lines
+        : [{ ...lines[0], text: 'ChatGPT can be completely wrong in the same calm voice.', punch: 'completely wrong' }],
+      visual,
+      claims,
+    })),
   });
 if (kind === 'scenes') {
   const ids = prompt.match(/Direct these scenes: (.*)/)[1].split(', ');
