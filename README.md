@@ -27,29 +27,38 @@ On Linux, install Git, Node 20 or newer and FFmpeg first, then run the part from
 
 </details>
 
-## Start and stop the app
+## Start the app
 
-**The easy way:** open the `stickman-ai-studio` folder in your user folder and double-click **Start Studio (Windows)**. On a Mac, double-click `start.command`.
+**The first time**, if you did not use the one line above:
 
-**Or with a command:** open Command Prompt and run these one after the other.
-
-```bat
-cd /d "%USERPROFILE%\stickman-ai-studio"
-```
-
-```bat
+```bash
+git clone https://github.com/sinsail/stickman-ai-studio.git
+cd stickman-ai-studio
+npm install
+npm run setup -- --all
 npm start
 ```
 
+This needs [Git](https://git-scm.com), [Node.js](https://nodejs.org) 20 or newer, [FFmpeg](https://ffmpeg.org) and [Claude Code](https://code.claude.com/docs/en/setup) on your computer. The one line installs them for you.
+
+**Every time after that:**
+
+```bash
+cd stickman-ai-studio
+npm start
+```
+
+Or double-click **Start Studio (Windows)** in the folder (`start.command` on a Mac).
+
 The app opens in your browser at [localhost:4321](http://localhost:4321). Keep the black window open while you use it. To stop, press **Ctrl+C** in that window or close it. Your videos are saved in the `projects` folder.
 
-These commands work in the same folder:
+Other useful commands, in the same folder:
 
 | I want to | Do this |
 |---|---|
 | Start the app | `npm start` |
 | Open it again after closing the browser tab | Go to `localhost:4321` |
-| Update to the newest version | Run `git pull`, then double-click the start file |
+| Update to the newest version | `git pull`, then `npm install` |
 | See what is missing or not working | `npm run doctor` |
 | Install voices that are missing | `npm run setup -- --all` |
 | Fix “another program is using port 4321” | Put `PORT=4400` in the `.env` file and start again |
