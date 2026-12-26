@@ -99,6 +99,20 @@ const topic = (text: string) => {
   for (const [k, v] of Object.entries({ topic: text, format: 'short', duration: '60' })) d.append(k, v);
   return d;
 };
+test('a voice is only copied after its owner agrees, and can be deleted', async () => {
+  const form = (mine: string) => {
+    const d = new FormData();
+    d.append('mine', mine);
+    d.append('file', new Blob(['not sound']), 'me.webm');
+    return d;
+  };
+  assert.match((await call('POST', '/api/my-voice', form(''))).error!, /your own voice/);
+  assert.deepEqual((await call<any>('GET', '/api/status')).myVoice, { ready: false, installed: false });
+  await call('POST', '/api/my-voice', form('yes'));
+  assert.equal((await finished()).state, 'failed');
+  assert.ok(!fs.existsSync(path.join(dir, 'my-style', 'my-voice.f32')));
+  assert.equal((await call<any>('DELETE', '/api/my-voice')).myVoice.ready, false);
+});
 const id = 'why-chatgpt-sounds-so-sure-when-it-s-wrong';
 
 test('a failed video is kept, and carrying on does not repeat what Claude already wrote', async () => {

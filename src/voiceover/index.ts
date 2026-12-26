@@ -10,6 +10,7 @@ import { hash, projectDir } from '../core/store';
 import { bounds, decode, resample, rmsOf, SR, writeWav } from '../audio/pcm';
 import { estimateWords, tokenize } from '../animation-engine/cues';
 import { alignWords, scriptWords } from './align';
+import { cloneSpeech, MY_VOICE, myVoiceId } from './clone';
 import { elevenSpeech } from './elevenlabs';
 import { hasModel, hear, kokoro } from './local';
 
@@ -67,6 +68,7 @@ const spoken = (s: string) =>
     .replace(/\s*[—–]\s*/g, ', ')
     .replace(/…/g, '...')
     .trim();
+const narratorId = (name: string) => (name === MY_VOICE ? `${MY_VOICE}:${myVoiceId()}` : name);
 export const textKey = (s: Scene) => hash(s.lines.map((l) => [l.speaker, l.text]));
 export function takeHash(p: Project, s: Scene, provider: Provider) {
   const v = p.settings.voice;
@@ -75,7 +77,7 @@ export function takeHash(p: Project, s: Scene, provider: Provider) {
     provider,
     // The highlight is only drawn: changing it must not record the line again.
     s.lines.map((l) => ({ ...l, punch: undefined })),
-    s.lines.map((l) => (l.speaker === 'narrator' ? v.narrator : roleOf(s, l.speaker))),
+    s.lines.map((l) => (l.speaker === 'narrator' ? narratorId(v.narrator) : roleOf(s, l.speaker))),
     v.speed,
     p.settings.format,
     provider === 'elevenlabs' ? config.elevenlabs.model : '',
@@ -96,7 +98,8 @@ async function speakLine(
     speed = p.settings.voice.speed * PACE[l.emotion] * (p.settings.format === 'short' ? 1.07 : 1);
   let pcm: Float32Array,
     words: Omit<Word, 'line'>[] | null = null;
-  if (provider === 'elevenlabs') {
+  if (narrator && chosen === MY_VOICE) pcm = await cloneSpeech(spoken(l.text), speed);
+  else if (provider === 'elevenlabs') {
     const id = narrator && chosen ? chosen : config.elevenlabs.voices[role];
     const r = await elevenSpeech(spoken(l.text), id, l.emotion, speed, {
       before: s.lines[i - 1]?.text,
@@ -335,15 +338,25 @@ export async function importRecording(p: Project, file: string, report: Report, 
   }
   return confidence;
 }
-/** A short line spoken by one of the free voices, kept so it plays instantly the next time. */
+const SAMPLE = "Here's something strange. Everything you're about to see was drawn with sticks.";
+const level = (pcm: Float32Array) => {
+  const g = Math.min(6, 0.115 / Math.max(1e-4, rmsOf(pcm)));
+  return pcm.map((x) => x * g);
+};
+/** A short line spoken by one of the voices, kept so it plays instantly the next time. */
 export async function voiceSample(name: string): Promise<string> {
+  if (name === MY_VOICE) {
+    const file = path.join(config.cache, 'voices', `${MY_VOICE}-${myVoiceId()}.wav`);
+    if (!fs.existsSync(file)) await writeWav(file, level(await cloneSpeech(SAMPLE, 1)));
+    return path.resolve(file);
+  }
   const sid = NARRATORS[name.toLowerCase()];
   if (sid === undefined) throw new Error('There is no such voice.');
   if (!hasModel('kokoro')) throw new Error('Install the free voices first.');
   const file = path.join(config.cache, 'voices', `${name.toLowerCase()}.wav`);
   if (!fs.existsSync(file)) {
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    const a = await kokoro("Here's something strange. Everything you're about to see was drawn with sticks.", sid, 1);
+    const a = await kokoro(SAMPLE, sid, 1);
     await writeWav(file, resample(a.pcm, a.rate, SR));
   }
   return path.resolve(file);

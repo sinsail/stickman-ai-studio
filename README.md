@@ -119,7 +119,8 @@ Claude picks the scenes your request is about, and only those are rewritten, re-
 
 ## Your own voice, music and sounds
 
-- **Voice**: record the whole script (`projects/<id>/script.md`) in one take. It is cut into scenes and every word is timed, so animation and subtitles follow you. English only.
+- **A free copy of your voice**: on the **Setup** page, read a short passage aloud and press **Make my voice**. The first time it downloads about 730 MB. Then choose **My own voice** under Narrator, and it reads every script. It runs on your computer with [Chatterbox Turbo](https://huggingface.co/ResembleAI/chatterbox-turbo-ONNX), needs no graphics card, and your recording stays in `my-style/`, which is never committed. Narration takes about twice as long as the finished speech, and the studio listens to every line and speaks it again if words went missing. English only. Copy only your own voice, or one whose owner said yes.
+- **Reading it yourself**: record the whole script (`projects/<id>/script.md`) in one take. It is cut into scenes and every word is timed, so animation and subtitles follow you. English only.
 - **Music**: choose a file under **Look**, or put `assets/music/playful.mp3` (any mood name) for all videos.
 - **Sound effects**: `assets/sounds/pop.mp3` replaces the built-in `pop`. Names are in `src/core/catalog.ts`.
 
@@ -171,4 +172,5 @@ Go through [the publishing rules](PUBLISHING.md) for every video: AI disclosure,
 - Read `script.md` before you publish. Facts are labelled by where they came from, but nobody has checked them for you.
 - A 60-second Short takes a few minutes to write, and rendering runs at roughly half to full speed of playback on four cores. Later renders only redraw what changed.
 - Without Claude you can still make a rough draft from a source file, use the sample, change settings and render. New topics and scene rewrites need Claude.
+- [Chatterbox](https://github.com/resemble-ai/chatterbox), used to copy your voice, is MIT licensed. The version used here does not add Resemble AI's inaudible watermark.
 - [Remotion](https://remotion.dev/license) is free for individuals and small companies; larger companies need a licence.

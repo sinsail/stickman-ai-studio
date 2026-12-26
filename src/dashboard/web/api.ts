@@ -18,6 +18,8 @@ export interface Status {
   kokoro: boolean;
   align: boolean;
   voices: string[];
+  /** The free copy of the creator's own voice. */
+  myVoice: { ready: boolean; installed: boolean };
   sample: boolean;
   checks: Check[];
   keys: { anthropic: boolean; elevenlabs: boolean };

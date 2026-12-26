@@ -22,7 +22,7 @@ import { findIdeas } from '../research/ideas';
 import { lastPitch, makePitch, type Pitch } from '../research/pitch';
 import { brain } from '../scriptwriter/llm';
 import { closeBrowser } from '../render/engine';
-import { checks, installModels } from '../setup';
+import { checks, installClone, installModels } from '../setup';
 import { AGE_IDS } from '../storytelling/audience';
 import { missingSettings, readChannel } from '../storytelling/channel';
 import { APPROACHES } from '../storytelling/formats';
@@ -41,7 +41,8 @@ import {
   writeScriptDoc,
 } from '../studio';
 import { editProject, regenerateScene, type EditResult } from '../video-editor';
-import { ensureVoices, importRecording } from '../voiceover';
+import { ensureVoices, importRecording, voiceSample } from '../voiceover';
+import { MY_VOICE, saveMyVoice } from '../voiceover/clone';
 import { exportSubtitles } from '../subtitles/export';
 import { checkProject, type QcReport } from '../quality';
 
@@ -76,6 +77,7 @@ const { values: o, positionals } = parseArgs({
     new: { type: 'boolean' },
     file: { type: 'string' },
     clear: { type: 'boolean' },
+    copy: { type: 'string' },
     help: { type: 'boolean', short: 'h' },
     'no-listen': { type: 'boolean' },
   },
@@ -209,6 +211,7 @@ const HELP = `${c.bold('Stickman AI Studio')}
   npm run scene -- --id 4 --regenerate [-i "use a kitchen metaphor"]
   npm run preview | render | subtitles | thumbnail [-- --new] | qc | approve
   npm run voice -- --file me.wav [--id 4]      use your own recording (--clear to go back)
+  npm run voice -- --copy me.wav               copy your voice from 15 seconds of speech, then use --voice my-voice
   npm run undo | redo | history | restore -- 3
   npm run resume                               carry on with a video that stopped halfway
   npm run projects                             list projects (add --project <id> to any command)
@@ -403,6 +406,16 @@ async function main() {
     case 'approve':
       return say(`Approved. Your video: ${rel(approve(project()))}\nNothing was uploaded; publishing is up to you.`);
     case 'voice': {
+      if (o.copy) {
+        if (!fs.existsSync(o.copy)) throw new Error('Give a recording: npm run voice -- --copy me.wav');
+        say('Only copy your own voice, or one whose owner said yes.');
+        await saveMyVoice(path.resolve(o.copy));
+        await installModels(report);
+        await installClone(report);
+        return say(
+          `\nYour voice is ready. Hear it: ${rel(await voiceSample(MY_VOICE))}\nUse it: npm run video -- "your topic" --voice ${MY_VOICE}`,
+        );
+      }
       const p = project(),
         id = o.id ? pick(p, o.id).id : undefined;
       if (o.clear) {

@@ -114,7 +114,13 @@ export const VoicePicker: React.FC<{
       : status.kokoro
         ? status.voices.map((v) => [v, title(v)])
         : [],
-    sample = status.elevenlabs ? cloud.find((v) => v.id === value)?.preview : value && `/api/voices/${value}/sample`;
+    sample =
+      value === 'my-voice'
+        ? '/api/voices/my-voice/sample'
+        : status.elevenlabs
+          ? cloud.find((v) => v.id === value)?.preview
+          : value && `/api/voices/${value}/sample`;
+  if (status.myVoice.ready) options.unshift(['my-voice', 'My own voice']);
   if (value && !options.some(([k]) => k === value)) options.push([value, value]);
   const play = () => {
     audio.current?.pause();

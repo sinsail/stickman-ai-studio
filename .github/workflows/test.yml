@@ -64,3 +64,39 @@ jobs:
             projects/*/final.mp4
             projects/*/thumbnails/*.png
           retention-days: 3
+
+  # Copying a voice on Windows, for real: the download, the copy, and a narrated video that is listened to afterwards.
+  windows-voice:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: choco install ffmpeg -y --no-progress
+      - run: npm ci
+      - run: npm run setup
+      - run: npm run video -- --sample --no-render
+      - name: Copy the voice of the free narrator
+        shell: bash
+        run: |
+          for f in projects/*/audio/*.wav; do echo "file '$PWD/$f'"; done | sed "s#'/\([a-z]\)/#'\1:/#" | head -4 > list.txt
+          ffmpeg -loglevel error -f concat -safe 0 -i list.txt me.wav
+          npm run voice -- --copy me.wav
+      - name: Narrate with it and listen to every word
+        shell: bash
+        run: |
+          cat > voice-check.mts <<'END'
+          const { loadProject } = await import('./src/core/store.ts');
+          const { ensureVoices } = await import('./src/voiceover/index.ts');
+          const fs = await import('node:fs');
+          const p = loadProject(fs.readdirSync('projects').find((d) => fs.existsSync('projects/' + d + '/project.json')));
+          p.settings.voice.narrator = 'my-voice';
+          const t = Date.now();
+          await ensureVoices(p, () => {});
+          const v = Object.values(p.voices);
+          console.log('spoke', v.reduce((n, x) => n + x.duration, 0).toFixed(0), 's in', ((Date.now() - t) / 1000).toFixed(0), 's; words found:', v.map((x) => x.confidence.toFixed(2)).join(' '));
+          process.exit(v.every((x) => x.confidence > 0.8) ? 0 : 1);
+          END
+          npx tsx voice-check.mts

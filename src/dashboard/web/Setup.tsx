@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { api, errorText, type Status } from './api';
+import { MyVoice } from './MyVoice';
 
 const KeyBox: React.FC<{
   title: string;
@@ -111,6 +112,7 @@ export const Setup: React.FC<{
           <button onClick={() => api<Status>('/api/status').then(onStatus).catch(fail)}>Check again</button>
         </div>
       </section>
+      <MyVoice status={status} busy={busy} onStatus={onStatus} fail={fail} />
       <div className="pair">
         <KeyBox
           title="Claude writes the scripts"

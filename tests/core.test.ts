@@ -4,11 +4,16 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 process.env.STUDIO_PROJECTS_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-test-'));
+process.env.STUDIO_STYLE_DIR = path.join(process.env.STUDIO_PROJECTS_DIR, 'style');
+process.env.STUDIO_MODELS_DIR = path.join(process.env.STUDIO_PROJECTS_DIR, 'models');
 process.env.STUDIO_LLM = 'offline';
 const { resolveCue, estimateWords, tokenize } = await import('../src/animation-engine/cues');
 const { resolveScene, resolveVideo } = await import('../src/animation-engine/resolve');
 const { charState, propState, cameraAt } = await import('../src/animation-engine/world');
 const { alignWords } = await import('../src/voiceover/align');
+const { cloneSpeech, pickVoice, saveMyVoice, speakable, takeScore, MY_VOICE } = await import('../src/voiceover/clone');
+const { takeHash } = await import('../src/voiceover');
+const { writeWav } = await import('../src/audio/pcm');
 const { chunkWords, subtitleCards } = await import('../src/subtitles/chunks');
 const { normalizeScene, sceneProblems } = await import('../src/scene-generator');
 const { heuristicVisual } = await import('../src/scene-generator/heuristic');
@@ -364,4 +369,55 @@ test('model archives unpack with and without bzip2 support in tar', async () => 
   }
   assert.ok(!fs.existsSync(d + '/x.tar.bz2.tar'));
   fs.rmSync(d, { recursive: true });
+});
+
+/** Something with the loudness of speech. */
+const hum = (seconds: number, level = 0.1) =>
+  Float32Array.from({ length: seconds * 24000 }, (_, i) => level * Math.sin(i / 20));
+test('a voice sample is cut to 15 seconds, and a useless one is refused with a reason', () => {
+  const quiet = new Float32Array(24000),
+    said = new Float32Array(24000 * 21);
+  said.set(quiet);
+  said.set(hum(20), 24000);
+  const v = pickVoice(said);
+  assert.equal(v.length, 15 * 24000);
+  assert.ok(
+    v.slice(0, 2400).some((x) => Math.abs(x) > 0.03),
+    'starts with the voice, not the silence before it',
+  );
+  assert.throws(() => pickVoice(hum(3)), /3 seconds of speech/);
+  assert.throws(() => pickVoice(new Float32Array(24000 * 10)), /almost silent/);
+  assert.throws(() => pickVoice(hum(10, 4).map((x) => Math.max(-1, Math.min(1, x)))), /too loud/);
+});
+test('text is handed to the copied voice in whole sentences', () => {
+  assert.deepEqual(speakable('so it stops. "Really?" yes'), ['So it stops. "Really?" yes.']);
+  const long = Array.from({ length: 9 }, (_, i) => `Sentence number ${i} is here to take up a little room.`).join(' ');
+  const parts = speakable(long);
+  assert.ok(parts.length > 1 && parts.every((p) => p.length <= 260 && p.endsWith('.')));
+  assert.equal(parts.join(' '), long);
+  assert.deepEqual(speakable(' ... '), []);
+});
+test('a take with missing or extra words scores lower', () => {
+  const heard = (s: string) => s.split(' ').map((w, i) => ({ w, s: i * 0.3, e: i * 0.3 + 0.2 }));
+  const text = 'You can read a whole page and take in nothing.';
+  const good = takeScore(text, heard('you can read a whole page and take in nothing'), 4);
+  assert.ok(good > 0.95);
+  assert.ok(takeScore(text, heard('you can read'), 4) < 0.6);
+  assert.ok(takeScore(text, heard('you can read a whole page and take in nothing oh oh oh oh oh oh'), 4) < good - 0.3);
+});
+test('a new recording of your voice makes only your narration out of date', async () => {
+  const p = make('voices'),
+    [s] = p.scenes,
+    keep = takeHash(p, s, 'kokoro'),
+    wav = path.join(process.env.STUDIO_PROJECTS_DIR!, 'me.wav');
+  await assert.rejects(cloneSpeech('Hello.', 1), /no copy of your voice/);
+  await writeWav(wav, hum(8), 24000);
+  await saveMyVoice(wav);
+  await assert.rejects(cloneSpeech('Hello.', 1), /not installed/);
+  assert.equal(takeHash(p, s, 'kokoro'), keep);
+  p.settings.voice.narrator = MY_VOICE;
+  const first = takeHash(p, s, 'kokoro');
+  await writeWav(wav, hum(9), 24000);
+  await saveMyVoice(wav);
+  assert.notEqual(takeHash(p, s, 'kokoro'), first);
 });

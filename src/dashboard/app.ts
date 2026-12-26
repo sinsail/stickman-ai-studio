@@ -27,7 +27,7 @@ import { approve, isCurrent, videoFile, type Quality } from '../render';
 import { findIdeas, IdeaRequest, lastIdeas } from '../research/ideas';
 import { dropPitch, lastPitch, makePitch } from '../research/pitch';
 import { brain, resetBrain } from '../scriptwriter/llm';
-import { checks, installModels, testVoice, testWriting } from '../setup';
+import { checks, installClone, installModels, testVoice, testWriting } from '../setup';
 import { saveEnv, type EnvName } from '../setup/env';
 import { missingSettings, readChannel, saveChannel } from '../storytelling/channel';
 import { ownerCheck } from '../storytelling/check';
@@ -50,6 +50,7 @@ import {
 import { editProject, regenerateScene, useHook } from '../video-editor';
 import { copyScene, deleteScene, editLines, moveScene, type LineEdit } from '../video-editor/manual';
 import { ensureVoices, importRecording, narratorChoices, voiceSample } from '../voiceover';
+import { hasClone, hasMyVoice, MY_VOICE, removeMyVoice, saveMyVoice } from '../voiceover/clone';
 import { elevenVoices } from '../voiceover/elevenlabs';
 import { hasModel } from '../voiceover/local';
 import { Busy, JobRunner } from './jobs';
@@ -101,6 +102,7 @@ const status = () => ({
   kokoro: hasModel('kokoro'),
   align: hasModel('align'),
   voices: narratorChoices().kokoro,
+  myVoice: { ready: hasMyVoice() && hasClone(), installed: hasClone() },
   sample: fs.existsSync(root('templates/sample.json')),
   checks: checks(),
   keys: { anthropic: Boolean(process.env.ANTHROPIC_API_KEY), elevenlabs: Boolean(config.elevenlabs.key) },
@@ -201,6 +203,40 @@ export function createApp() {
   app.get(
     '/api/voices/:name/sample',
     wrap(async (q, r) => r.sendFile(await voiceSample(String(q.params.name)), { dotfiles: 'allow' })),
+  );
+  app.post(
+    '/api/my-voice',
+    upload.single('file'),
+    wrap((q, r) => {
+      const file = q.file?.path;
+      if (!file) throw new Error('Record your voice or choose a recording first.');
+      if (q.body.mine !== 'yes') {
+        fs.rmSync(file, { force: true });
+        throw new Error('Tick the box to confirm this is your own voice, or that its owner said yes.');
+      }
+      r.json(
+        jobs.start('Copying your voice', undefined, async (report) => {
+          try {
+            report({ stage: 'voice', message: 'Listening to your recording' });
+            await saveMyVoice(file);
+          } finally {
+            fs.rmSync(file, { force: true });
+          }
+          await installModels(report);
+          await installClone(report);
+          report({ stage: 'voice', message: 'Speaking a first sentence in your voice' });
+          await voiceSample(MY_VOICE);
+          return { message: 'Your voice is ready. Press Listen on the Setup page to hear it.' };
+        }),
+      );
+    }),
+  );
+  app.delete(
+    '/api/my-voice',
+    change(() => {
+      removeMyVoice();
+      return status();
+    }),
   );
   app.post(
     '/api/open-folder',

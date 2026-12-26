@@ -11,6 +11,7 @@ import type { Report } from '../core/progress';
 import { findBrowser } from '../render/browser';
 import { ask, brain } from '../scriptwriter/llm';
 import { checkElevenKey } from '../voiceover/elevenlabs';
+import { CLONE, clonePath, hasClone } from '../voiceover/clone';
 import { hasModel, MODELS } from '../voiceover/local';
 
 export interface Check {
@@ -141,6 +142,24 @@ export async function installModels(report: Report) {
     if (!hasModel(name)) throw new Error(`The ${what} download is incomplete. Run setup again.`);
     report({ stage: 'setup', level: 'done', message: `${what} installed` });
   }
+}
+
+/** Download voice copying. It is large, so it is only installed when the creator makes a copy of their voice. */
+export async function installClone(report: Report) {
+  if (hasClone()) return;
+  fs.mkdirSync(clonePath(), { recursive: true });
+  const message = `Downloading ${CLONE.what} (${CLONE.size})`,
+    /** Most of the download is in the four large files, so progress follows those. */
+    big = CLONE.files.filter((f) => f.endsWith('_data'));
+  for (const f of CLONE.files) {
+    if (fs.existsSync(clonePath(f))) continue;
+    checkCancelled();
+    const i = big.indexOf(f);
+    await download(`${CLONE.url}/${f}`, clonePath(f), (k) => {
+      if (i >= 0) report({ stage: 'setup', message, percent: (i + k) / big.length });
+    });
+  }
+  report({ stage: 'setup', level: 'done', message: `${CLONE.what} installed` });
 }
 
 /** Ask Claude for one word, so "connected" means it really answered. */
