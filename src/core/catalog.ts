@@ -425,7 +425,7 @@ export const CAST: Record<
     voice: 'host',
     build: { head: 1, body: 1, limb: 1 },
     look: 'scarf',
-    doc: 'the host. Curious, dramatic, gets into trouble. Orange scarf.',
+    doc: 'curious, dramatic one with an orange scarf. Gets into trouble.',
   },
   pip: {
     name: 'Pip',
@@ -436,12 +436,12 @@ export const CAST: Record<
     doc: 'small kid with a blue cap. Asks what the viewer is thinking.',
   },
   noodle: {
-    name: 'Dr. Noodle',
+    name: 'Noodle',
     accent: '#8B5CF6',
     voice: 'professor',
     build: { head: 1, body: 1.02, limb: 1.05 },
     look: 'professor',
-    doc: 'wild-haired expert with glasses and a bow tie.',
+    doc: 'wild-haired bookworm with glasses and a bow tie. Has read about everything, but is not an expert and never claims to be.',
   },
   boss: {
     name: 'The Boss',

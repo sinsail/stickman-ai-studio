@@ -11,19 +11,23 @@ const flag = (name) => process.argv[process.argv.indexOf(name) + 1],
   prompt = fs.readFileSync(0, 'utf8'),
   control = process.env.FAKE_CLAUDE_DIR;
 const reply = (value) => console.log(JSON.stringify({ is_error: false, result: JSON.stringify(value) }));
-const kind = /topic scout/.test(system)
-  ? 'ideas'
-  : /ghostwriter/.test(system)
-    ? 'voice'
-    : /titles, descriptions and tags/.test(system)
-      ? 'packaging'
-      : /research lead/.test(system)
-        ? 'research'
-        : /Direct these scenes/.test(prompt)
-          ? 'scenes'
-          : /Design 3 thumbnails/.test(prompt)
-            ? 'thumbnails'
-            : 'script';
+const kind = /You pitch videos/.test(system)
+  ? 'pitch'
+  : /the last reader/.test(system)
+    ? 'check'
+    : /topic scout/.test(system)
+      ? 'ideas'
+      : /ghostwriter/.test(system)
+        ? 'voice'
+        : /titles, descriptions and tags/.test(system)
+          ? 'packaging'
+          : /research lead/.test(system)
+            ? 'research'
+            : /Direct these scenes/.test(prompt)
+              ? 'scenes'
+              : /Design 3 thumbnails/.test(prompt)
+                ? 'thumbnails'
+                : 'script';
 fs.writeFileSync(`${control}/last-${kind}.txt`, `${system}\n=====\n${prompt}`);
 fs.appendFileSync(`${control}/calls.txt`, `${kind}\n`);
 if (fs.existsSync(`${control}/hang-${kind}`)) await new Promise((r) => setTimeout(r, 60_000));
@@ -31,6 +35,43 @@ if (fs.existsSync(`${control}/fail-${kind}`)) {
   console.log(JSON.stringify({ is_error: true, result: 'usage limit reached' }));
   process.exit(1);
 }
+if (kind === 'pitch')
+  reply({
+    angles: ['myth', 'why', 'mystery'].map((approach) => ({
+      approach,
+      angle: `The ${approach} angle.`,
+      question: `What does ${approach} answer?`,
+    })),
+    best: 1,
+    titles: [
+      'Why Robots Bluff',
+      'The Confident Robot',
+      'Is ChatGPT Guessing?',
+      'A Birthday Nobody Knows',
+      'Sure and Wrong',
+    ],
+    why: 'Everyone has seen it.',
+  });
+if (kind === 'check')
+  reply({
+    checks: Array.from({ length: 8 }, (_, i) => ({ n: i + 1, ok: ![2, 5, 7].includes(i + 1), note: `note ${i + 1}` })),
+    fixes: [
+      {
+        n: 5,
+        scene: 2,
+        lines: [
+          { speaker: 'narrator', text: 'It names a birthday it has never seen, and it sounds completely sure of it.' },
+        ],
+        claims: [{ text: 'A birthday is guessed.', kind: 'verified', fact: 'F1' }],
+      },
+      {
+        n: 7,
+        scene: 3,
+        lines: [{ speaker: 'narrator', text: 'Stay tuned. As a doctor, let me explain.' }],
+        claims: [],
+      },
+    ],
+  });
 if (kind === 'packaging')
   reply({
     titles: [
@@ -41,6 +82,9 @@ if (kind === 'packaging')
     description: 'Why does ChatGPT sound sure when it is wrong?\nA robot guesses a birthday.',
     tags: ['chatgpt', 'ChatGPT', 'why chatgpt is wrong', '#ai'],
     hashtags: ['#ChatGPT', 'AI explained', 'ai', 'four'],
+    shorts: /cut two Shorts/.test(prompt)
+      ? [1, 2].map((n) => ({ title: `Short ${n}`, hook: 'It guesses.', script: 'It guesses. Then it smiles.' }))
+      : [],
   });
 if (kind === 'voice')
   reply({

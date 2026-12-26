@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { AGE_IDS } from '../storytelling/audience';
+import { APPROACH_IDS } from '../storytelling/formats';
 import { BACKGROUNDS, EMOTIONS, MOODS, PURPOSES, SFX, TEXT_POSITIONS, TEXT_STYLES, TRANSITIONS } from './catalog';
 
 /** LLM output is forgiving on the way in: optional fields get defaults, bad enum values fall back. */
@@ -164,6 +165,8 @@ export const Scene = z.object({
         text: z.string(),
         kind: pick(['verified', 'general-knowledge', 'analogy'], 'general-knowledge'),
         source: opt(z.string()),
+        /** The numbered research fact behind it, such as F3. */
+        fact: opt(z.string()),
       }),
     )
     .default([]),
@@ -209,6 +212,11 @@ export const Research = z.object({
         text: z.string(),
         source: opt(z.string()),
         confidence: pick(['source', 'web', 'general-knowledge'], 'general-knowledge'),
+        /** About the study itself, when there is one. */
+        authors: opt(z.string()),
+        year: opt(z.coerce.string()),
+        measured: opt(z.string()),
+        limits: opt(z.string()),
       }),
     )
     .default([]),
@@ -287,11 +295,20 @@ export const ProjectInput = z.object({
   audience: z.string().default('curious beginners'),
   /** The creator's own opinion, story or example, in their words. */
   take: z.string().max(4000).default(''),
-  duration: z.number().default(60),
-  tone: z.string().default('funny, warm, a little dramatic'),
+  /** What the owner chose from the pitch. */
+  approach: opt(z.enum(APPROACH_IDS)),
+  angle: z.string().default(''),
+  question: z.string().default(''),
+  title: z.string().default(''),
+  duration: z.number().default(480),
+  tone: z.string().default('plain, warm, curious'),
   complexity: z.enum(['simple', 'medium', 'deep']).default('simple'),
 });
 export type ProjectInput = z.infer<typeof ProjectInput>;
+
+/** A clip under 45 seconds that stands on its own. */
+export const ShortIdea = z.object({ title: z.string().min(1), hook: z.string().min(1), script: z.string().min(1) });
+export type ShortIdea = z.infer<typeof ShortIdea>;
 
 export const Project = z.object({
   id: z.string(),
@@ -306,9 +323,16 @@ export const Project = z.object({
   scenes: z.array(Scene),
   voices: z.record(z.string(), VoiceTake).default({}),
   thumbnails: z.array(ThumbnailDef).default([]),
+  /** The character who hosted, so results compare like with like. */
+  host: z.string().default('stix'),
+  /** The final checklist, as it went when the script was written. */
+  checks: z
+    .array(z.object({ name: z.string(), state: z.enum(['pass', 'fixed', 'look']), note: z.string() }))
+    .default([]),
+  shorts: z.array(ShortIdea).default([]),
 });
 export type Project = z.infer<typeof Project>;
 
 export const DIMENSIONS = { short: { width: 1080, height: 1920 }, long: { width: 1920, height: 1080 } } as const;
-export const DURATIONS = [30, 60, 180, 300, 600, 900, 1200] as const;
+export const DURATIONS = [30, 60, 180, 300, 480, 600, 900, 1200] as const;
 export const sceneText = (s: Pick<Scene, 'lines'>) => s.lines.map((l) => l.text).join(' ');

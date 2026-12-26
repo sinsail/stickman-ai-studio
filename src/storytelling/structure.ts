@@ -1,6 +1,7 @@
 /** Pacing maths and the retention rules every script is checked against. */
 import type { ProjectInput, ScriptDraft, ScriptScene, Settings } from '../core/schema';
 import { audienceNote } from './audience';
+import { APPROACHES } from './formats';
 
 export interface Plan {
   words: number;
@@ -69,7 +70,16 @@ export function wordsBeforeAnswer(s: Pick<ScriptDraft, 'scenes'>) {
   const i = s.scenes.findIndex((q) => q.purpose === 'explanation' || q.purpose === 'payoff');
   return i < 0 ? 1 : countWords({ scenes: s.scenes.slice(0, i) }) / Math.max(1, countWords(s));
 }
-export function lintScript(s: ScriptDraft, plan: Plan): string[] {
+const EXPERT =
+  /\b(i am|i'?m|as) (a|an|your) ((licensed|trained|clinical|certified|real) )?(doctor|physician|therapist|psychologist|psychiatrist|scientist|neuroscientist|nutritionist|lawyer|expert)\b/i;
+export const claimsToBeExpert = (scenes: Pick<ScriptScene, 'lines'>[]) =>
+  scenes
+    .flatMap((s) => s.lines.map((l) => l.text.match(EXPERT)?.[0]))
+    .filter(Boolean)
+    .map((x) => `"${x}": nobody in the video may claim to be an expert.`);
+/** Where a purpose first appears, as a number of words spoken before it. */
+const wordsBefore = (s: Pick<ScriptDraft, 'scenes'>, i: number) => countWords({ scenes: s.scenes.slice(0, i) });
+export function lintScript(s: ScriptDraft, plan: Plan, most = 8): string[] {
   const out: string[] = [],
     first = s.scenes[0]?.lines[0]?.text ?? '';
   for (const [re, why] of BANNED)
@@ -83,13 +93,26 @@ export function lintScript(s: ScriptDraft, plan: Plan): string[] {
   if (s.scenes.length > 5 && !s.scenes.some((q) => q.purpose === 'interrupt'))
     out.push('Add at least one "interrupt" scene: a funny or unexpected break in the pattern.');
   const wait = wordsBeforeAnswer(s);
-  if (wait > 0.4)
+  if (wait > 0.5)
     out.push(
-      `The first real answer comes after ${Math.round(wait * 100)}% of the video. Get to the point: start explaining within the first quarter.`,
+      `The first real answer comes after ${Math.round(wait * 100)}% of the video. Give a partial answer (purpose "explanation") within the first third.`,
     );
+  const total = countWords(s),
+    payoff = s.scenes.findIndex((q) => q.purpose === 'payoff');
+  // 70 words take about 30 seconds.
+  if (payoff > 0 && wordsBefore(s, payoff) < Math.min(70, total / 3))
+    out.push('The main answer is given away in the opening. Move the "payoff" towards the end.');
+  if (
+    plan.words > 400 &&
+    !s.scenes.some((q, i) => q.purpose === 'curiosity' && Math.abs(wordsBefore(s, i) / total - 0.5) < 0.18)
+  )
+    out.push(
+      'Around the middle, add a scene of purpose "curiosity" with a new question ("but that doesn\'t explain...").',
+    );
+  out.push(...claimsToBeExpert(s.scenes));
   out.push(...rambling(s.scenes));
   const n = countWords(s);
-  if (n < plan.words * 0.85 || n > plan.words * 1.15)
+  if (n < plan.words * (plan.words > 400 ? 0.7 : 0.85) || n > plan.words * 1.15)
     out.push(
       `The narration is ${n} words. It must be ${Math.round(plan.words * 0.93)}-${Math.round(plan.words * 1.07)} to fit the running time.`,
     );
@@ -101,7 +124,8 @@ export function lintScript(s: ScriptDraft, plan: Plan): string[] {
   const all = s.scenes.flatMap((q) => q.lines.map((l) => l.text)).join(' '),
     f = all.match(FILLER);
   if (f) out.push(`Remove the cliche "${f[0]}".`);
-  return out.slice(0, 8);
+  if ((all.match(/\bsubscrib/gi) ?? []).length > 1) out.push('Ask for a subscribe at most once.');
+  return out.slice(0, most);
 }
 export const TONE = (i: ProjectInput) =>
-  `Topic: ${i.topic}\n${i.take ? `The creator's own take (build the video around it, keep their point, and invent nothing about them: no age, job, place, family or event they did not mention): ${i.take}\n` : ''}${audienceNote(i)}\nTone: ${i.tone}\nComplexity: ${{ simple: 'simple: one big idea, zero jargon', medium: 'medium: name the key terms and explain each', deep: 'deep: go into how it works, still in plain words' }[i.complexity]}`;
+  `Topic: ${i.topic}\n${i.approach ? `Format: ${APPROACHES[i.approach]}\n` : ''}${i.angle ? `Angle chosen by the owner, which the video must follow: ${i.angle}\n` : ''}${i.question ? `The one question the video answers: ${i.question}\n` : ''}${i.title ? `Title chosen by the owner. The video must fully deliver it: ${i.title}\n` : ''}${i.take ? `The creator's own take (build the video around it, keep their point, and invent nothing about them: no age, job, place, family or event they did not mention): ${i.take}\n` : ''}${audienceNote(i)}\nTone: ${i.tone}\nComplexity: ${{ simple: 'simple: one big idea, zero jargon', medium: 'medium: name the key terms and explain each', deep: 'deep: go into how it works, still in plain words' }[i.complexity]}`;

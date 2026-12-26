@@ -1,6 +1,9 @@
 /** Talking to the studio's local server. */
 import type { Project } from '../../core/schema';
 import type { IdeaList } from '../../research/ideas';
+import type { Pitch as FullPitch } from '../../research/pitch';
+import type { Channel } from '../../storytelling/channel';
+import type { firstTest, ResultRow } from '../../storytelling/results';
 
 export interface Check {
   id: string;
@@ -21,6 +24,7 @@ export interface Status {
   cloudAudio: boolean;
   /** Has the studio learned the creator's voice? */
   voice: boolean;
+  channel: Channel & { missing: string[] };
   folders: { projects: string; renders: string };
 }
 export interface Row {
@@ -63,14 +67,21 @@ export interface View {
   qc: { ok: boolean; checks: { name: string; status: string; detail: string }[] } | null;
   thumbs: string[];
   youtube: { title: string; altTitles: string[]; description: string; tags: string[]; forKids: boolean };
+  ownerCheck: string[];
   ownMusic: boolean;
 }
-export type { IdeaList };
+export type { Channel, IdeaList, ResultRow };
+export type Pitch = Omit<FullPitch, 'research'> & { sources: { title: string; url: string }[] };
+export interface Results {
+  rows: ResultRow[];
+  test: ReturnType<typeof firstTest>;
+}
 export interface Guide {
   rules: string;
   ownRules: boolean;
   voice: string;
   limit: number;
+  channel: Channel;
 }
 export interface Voice {
   id: string;

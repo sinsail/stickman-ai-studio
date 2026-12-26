@@ -25,13 +25,19 @@ import { mixAudio } from '../audio/mix';
 import { checkProject } from '../quality';
 import { approve, isCurrent, videoFile, type Quality } from '../render';
 import { findIdeas, IdeaRequest, lastIdeas } from '../research/ideas';
+import { dropPitch, lastPitch, makePitch } from '../research/pitch';
 import { brain, resetBrain } from '../scriptwriter/llm';
 import { checks, installModels, testVoice, testWriting } from '../setup';
 import { saveEnv, type EnvName } from '../setup/env';
+import { missingSettings, readChannel, saveChannel } from '../storytelling/channel';
+import { ownerCheck } from '../storytelling/check';
 import { learnVoice, readGuide, resetRules, RULES_LIMIT, saveRules, saveVoice } from '../storytelling/guide';
+import { firstTest, resultRows, saveNumbers } from '../storytelling/results';
 import { youtubeDetails } from '../storytelling/youtube';
 import {
+  createFromPitch,
   createProject,
+  createShort,
   listDrafts,
   produce,
   removeDraft,
@@ -84,6 +90,7 @@ function view(p: Project) {
     qc: fs.existsSync(quality) ? JSON.parse(fs.readFileSync(quality, 'utf8')) : null,
     thumbs: pictures(p.id),
     youtube: youtubeDetails(p),
+    ownerCheck: ownerCheck(p),
     ownMusic: ownMusic(p.id).length > 0,
   };
 }
@@ -98,6 +105,7 @@ const status = () => ({
   checks: checks(),
   keys: { anthropic: Boolean(process.env.ANTHROPIC_API_KEY), elevenlabs: Boolean(config.elevenlabs.key) },
   voice: Boolean(readGuide().voice),
+  channel: { ...readChannel(), missing: missingSettings() },
   cloudAudio: process.env.STUDIO_AUDIO === 'elevenlabs',
   folders: { projects: config.projects, renders: config.renders },
 });
@@ -226,7 +234,7 @@ export function createApp() {
       );
     }),
   );
-  const guide = () => ({ ...readGuide(), limit: RULES_LIMIT });
+  const guide = () => ({ ...readGuide(), limit: RULES_LIMIT, channel: readChannel() });
   app.get(
     '/api/style',
     wrap((_q, r) => r.json(guide())),
@@ -236,6 +244,7 @@ export function createApp() {
     change((q) => {
       if (typeof q.body.rules === 'string') saveRules(q.body.rules);
       if (typeof q.body.voice === 'string') saveVoice(q.body.voice);
+      if (q.body.channel) saveChannel(q.body.channel);
       return guide();
     }),
   );
@@ -270,6 +279,22 @@ export function createApp() {
     }),
   );
 
+  const results = () => {
+    const rows = resultRows();
+    return { rows, test: firstTest(rows) };
+  };
+  app.get(
+    '/api/results',
+    wrap((_q, r) => r.json(results())),
+  );
+  app.put(
+    '/api/results/:id',
+    wrap((q, r) => {
+      saveNumbers(project(q).id, q.body);
+      r.json(results());
+    }),
+  );
+
   // Making videos
   const finish = async (p: Project, render: boolean, report: Parameters<typeof thumbnails>[1]) => {
     await thumbnails(p, report);
@@ -281,30 +306,80 @@ export function createApp() {
     };
   };
   const optional = (v?: string) => v || undefined;
+  const request = (q: Request) => {
+    const b = q.body as Record<string, string>;
+    const input = ProjectInput.parse({
+      topic: b.topic ?? '',
+      url: optional(b.url),
+      sourceFiles: ((q.files as Express.Multer.File[]) ?? []).map((f) => f.path),
+      age: optional(b.age),
+      audience: optional(b.audience),
+      take: b.take ?? '',
+      tone: optional(b.tone),
+      complexity: optional(b.complexity),
+      duration: b.duration ? Number(b.duration) : undefined,
+    });
+    const settings = Settings.parse({
+      format: b.format,
+      style: optional(b.style),
+      voice: { provider: b.provider || 'auto', narrator: b.narrator ?? '' },
+    });
+    return { input, settings, render: b.render === 'true' };
+  };
+  /** Stage 1 stops here. Nothing is built until the owner picks an angle. */
+  app.post(
+    '/api/pitch',
+    upload.array('files'),
+    wrap((q, r) => {
+      const { input, settings } = request(q);
+      r.json(
+        jobs.start('Looking for the best angles', undefined, async (report) => {
+          await makePitch(input, settings, report);
+          return { message: 'Three angles are ready. Choose one.' };
+        }),
+      );
+    }),
+  );
+  app.get(
+    '/api/pitch',
+    wrap((_q, r) => {
+      const p = lastPitch();
+      r.json(p && { ...p, research: undefined, sources: p.research.sources });
+    }),
+  );
+  app.delete(
+    '/api/pitch',
+    change(() => dropPitch()),
+  );
+  app.post(
+    '/api/pitch/build',
+    wrap((q, r) =>
+      r.json(
+        jobs.start('Making your video', undefined, async (report) =>
+          finish(await createFromPitch(q.body, report), q.body.render === true, report),
+        ),
+      ),
+    ),
+  );
+  app.post(
+    '/api/projects/:id/shorts/:n',
+    wrap((q, r) => {
+      const p = project(q);
+      r.json(
+        jobs.start('Making the Short', undefined, async (report) =>
+          finish(await createShort(p, Number(q.params.n), report), true, report),
+        ),
+      );
+    }),
+  );
   app.post(
     '/api/create',
     upload.array('files'),
     wrap((q, r) => {
-      const b = q.body as Record<string, string>;
-      const input = ProjectInput.parse({
-        topic: b.topic ?? '',
-        url: optional(b.url),
-        sourceFiles: ((q.files as Express.Multer.File[]) ?? []).map((f) => f.path),
-        age: optional(b.age),
-        audience: optional(b.audience),
-        take: b.take ?? '',
-        tone: optional(b.tone),
-        complexity: optional(b.complexity),
-        duration: b.duration ? Number(b.duration) : undefined,
-      });
-      const settings = Settings.parse({
-        format: b.format,
-        style: optional(b.style),
-        voice: { provider: b.provider || 'auto', narrator: b.narrator ?? '' },
-      });
+      const { input, settings, render } = request(q);
       r.json(
         jobs.start('Making your video', undefined, async (report) =>
-          finish(await createProject(input, settings, report), b.render === 'true', report),
+          finish(await createProject(input, settings, report), render, report),
         ),
       );
     }),

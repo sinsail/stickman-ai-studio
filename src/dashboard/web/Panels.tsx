@@ -249,10 +249,26 @@ export const PublishPanel: React.FC<PanelProps> = ({ view, status, busy, run }) 
         <CopyButton text={y.description}>Copy description</CopyButton>
         <CopyButton text={y.tags.join(', ')}>Copy tags</CopyButton>
       </div>
+      {project.shorts.length > 0 && (
+        <>
+          <h3>Two Shorts from this video</h3>
+          {project.shorts.map((s, i) => (
+            <details key={s.title} className="short">
+              <summary>{s.title}</summary>
+              <p>{s.script}</p>
+              <div className="acts tight">
+                <button disabled={busy} onClick={() => run(`/shorts/${i}`, {})}>
+                  Make this Short
+                </button>
+              </div>
+            </details>
+          ))}
+        </>
+      )}
       <h3>Files</h3>
       <p>
         <a href={`${file}/script.md`} target="_blank" rel="noreferrer">
-          Script
+          Full package (script, sources, checks)
         </a>
         {(final || preview) && (
           <>
@@ -276,7 +292,10 @@ export const PublishPanel: React.FC<PanelProps> = ({ view, status, busy, run }) 
             ? 'This video is written for children, so choose "Yes, it\'s made for kids". Comments and personalised ads are switched off for these videos.'
             : 'Choose "No, it\'s not made for kids" if that is true for this video.'}
         </li>
-        <li>Answer the question about AI truthfully. The description already says the video is AI-made.</li>
+        <li>
+          Check YouTube's current rules on AI disclosure and answer that question truthfully. The description already
+          says the video is AI-made.
+        </li>
         <li>Nothing is ever published for you. Watch it, approve it, then upload the MP4 yourself.</li>
       </ul>
     </>
@@ -285,6 +304,30 @@ export const PublishPanel: React.FC<PanelProps> = ({ view, status, busy, run }) 
 
 export const CheckPanel: React.FC<PanelProps> = ({ view, busy, run }) => (
   <>
+    <h3>For you to check</h3>
+    <ul className="dots">
+      {view.ownerCheck.map((t) => (
+        <li key={t}>{t}</li>
+      ))}
+    </ul>
+    {view.project.checks.length > 0 && (
+      <>
+        <h3>Script checklist</h3>
+        <p className="note">Done when the script was written. Later edits are not included.</p>
+        <ul className="qc">
+          {view.project.checks.map((c) => (
+            <li key={c.name} className={c.state === 'look' ? 'warn' : 'pass'}>
+              <b>{c.name}</b>
+              <small>
+                {c.state === 'fixed' && 'Fixed. '}
+                {c.note}
+              </small>
+            </li>
+          ))}
+        </ul>
+      </>
+    )}
+    <h3>Video</h3>
     <p className="note">
       {view.qc ? 'Results of the last check.' : 'Not checked yet.'} Every render is checked automatically.
     </p>

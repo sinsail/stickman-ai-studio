@@ -8,8 +8,19 @@ import {
   type Research,
   type Settings,
 } from '../core/schema';
+import { factSheet } from '../research';
+import { readChannel } from '../storytelling/channel';
 import { creatorGuide } from '../storytelling/guide';
-import { countWords, lintScript, planFor, rambling, TONE, type Plan } from '../storytelling/structure';
+import { pastVideos } from '../storytelling/results';
+import {
+  claimsToBeExpert,
+  countWords,
+  lintScript,
+  planFor,
+  rambling,
+  TONE,
+  type Plan,
+} from '../storytelling/structure';
 import { z } from 'zod';
 import { askJson } from './llm';
 
@@ -26,19 +37,20 @@ VOICE
 
 GET TO THE POINT
 - Viewers complain about AI videos that ramble. Every line adds a fact, a step, a turn or a laugh. If it can go without loss, it goes.
-- Give the plain answer early, in the first quarter, then earn the rest of the time with what is surprising underneath it.
+- Never tease without giving. The viewer gets a real partial answer in the first third, and each answer opens a better question. Only the main answer waits for the payoff, and it is never given away in the first 30 seconds (the first third of a Short).
+- Running shorter than asked is fine. Padding is not.
 - Never stall ("but first", "before we get into that"), never recap, never say one thing twice in different words.
 
-STORY SHAPE
-1. hook: the first sentence opens a gap the viewer needs closed. A startling true claim, an uncomfortable "what if", or a scene already in trouble. At most 16 words.
-2. setup: the problem or mystery, made personal.
-3. curiosity: why it matters to this viewer, and the deeper question the plain answer opens.
-4. story: a concrete character in a concrete situation that carries the concept.
-5. explanation: one visual idea at a time. Each step answers "but wait, then how...?" from the step before.
-6. interrupt: a joke, a wrong turn, a character objecting. Roughly every 30 seconds.
-7. payoff: the insight the hook promised. The best line of the script lives here.
-8. ending: one line worth repeating to a friend, ideally echoing the hook. No "like and subscribe".
-Purposes may repeat and mix after the opening. Close one curiosity loop only after opening the next.
+STORY SHAPE (share of the running time; purposes in this order)
+1. hook, first 30 seconds of a long video or 5 of a Short: one specific, surprising line of at most 16 words that connects to the title. Then make it about the viewer. Then promise an answer without giving it.
+2. setup, to about 25%: what most people believe, then the thing that breaks it.
+3. story and explanation, to about 50%: the study or story, and the first partial answer. One visual idea at a time.
+4. curiosity, at about 50%: a new question ("but that doesn't explain...").
+5. explanation, to about 80%: the deeper reason, with a real-life example. After anything dense, go back to a person or a story.
+6. payoff, to about 95%: the main answer the title promised, and one thing to try. The best line of the script lives here.
+7. ending: one or two lines that lead into a related video. Name an earlier video only if it is in the list you are given; otherwise leave the viewer with the next question. No goodbye.
+Put an "interrupt" (a joke, a wrong turn, a character objecting) roughly every 30 seconds. Close one question only after opening the next.
+A request to subscribe is optional: at most once, one sentence, right after a payoff.
 
 ONE THREAD
 Pick one central analogy or running story and develop it from start to finish, instead of a new metaphor per scene.
@@ -49,15 +61,15 @@ ${cast}
 Use a cast line when it gets a laugh or asks what the viewer is thinking. Usually 2-5 per minute, always short.
 
 TRUTH
-- Use the research. Do not add statistics that are not in it.
-- For each scene list its claims: "verified" (stated by a source, name it), "general-knowledge", or "analogy" (a comparison that simplifies). If an analogy breaks down somewhere important, let a line admit it.
+- Use the research. Do not add statistics, studies, quotes or names that are not in it. "Linked to" is not "causes".
+- Nobody in the video claims to be a doctor, therapist, scientist or other expert. No diagnosing, and no medical, financial or legal advice.
+- Real people are credited in words. Never give them lines, and never draw them as a character.
+- For each scene list its claims: "verified" (stated by a numbered fact from a source: give its number in "fact"), "general-knowledge", or "analogy" (a comparison that simplifies). If an analogy breaks down somewhere important, let a line admit it.
 
 VISUALS
 "visual" is one or two sentences telling the animator what happens on screen: who does what, what changes, what the joke is. Think action, not illustration. Something must move, break, transform or go wrong. Text on screen is seasoning.`;
 
-const SCENE_SHAPE = `{"purpose": "hook|setup|curiosity|story|explanation|interrupt|payoff|ending", "lines": [{"speaker": "narrator or a cast id", "text": "", "emotion": "${EMOTIONS.join('|')}", "pause": 0}], "visual": "", "claims": [{"text": "", "kind": "verified|general-knowledge|analogy", "source": ""}]}`;
-const factSheet = (r: Research) =>
-  `RESEARCH\nCore question: ${r.coreQuestion}\n${r.summary}\nFacts:\n${r.facts.map((f) => `- [${f.confidence}${f.source ? `: ${f.source}` : ''}] ${f.text}`).join('\n')}\nMisconceptions:\n${r.misconceptions.map((x) => `- ${x}`).join('\n')}\nPossible analogies:\n${r.analogies.map((x) => `- ${x}`).join('\n')}\nSurprising:\n${r.surprising.map((x) => `- ${x}`).join('\n')}`;
+const SCENE_SHAPE = `{"purpose": "hook|setup|curiosity|story|explanation|interrupt|payoff|ending", "lines": [{"speaker": "narrator or a cast id", "text": "", "emotion": "${EMOTIONS.join('|')}", "pause": 0}], "visual": "", "claims": [{"text": "", "kind": "verified|general-knowledge|analogy", "fact": "F1", "source": ""}]}`;
 const formatNote = (s: Settings, d: number) =>
   s.format === 'short'
     ? `YouTube Short, ${d} seconds, vertical. Relentless pace: a new picture every 4-7 seconds.`
@@ -76,7 +88,7 @@ export async function writeScript(
 ): Promise<ScriptDraft> {
   const system = [SYSTEM, creatorGuide()].filter(Boolean).join('\n\n'),
     plan = planFor(input.duration, settings.format),
-    brief = `${TONE(input)}\nFormat: ${formatNote(settings, input.duration)}\n\n${factSheet(r)}`;
+    brief = `${TONE(input)}\nFormat: ${formatNote(settings, input.duration)}\n\n${factSheet(r)}\n\n${pastVideos()}`;
   if (plan.chapters === 1) {
     report({ stage: 'script', message: 'Writing hooks and narration' });
     return askJson(
@@ -102,7 +114,7 @@ export async function writeScript(
   const o = await askJson(Outline, {
     system,
     effort: 'high',
-    prompt: `${brief}\n\nPlan this video as ${plan.chapters} chapters. Each chapter ends by opening a question the next one answers. Chapter 1 contains hook, setup, curiosity and the plain answer to the question, so nobody waits for it; the last contains the payoff and ending.\nJSON shape: {${HEAD}, "thread": "the running story or analogy and how it develops", "chapters": [{"title": "", "goal": "", "beats": [""], "openLoop": ""}]}`,
+    prompt: `${brief}\n\nPlan this video as ${plan.chapters} chapters. Each chapter ends by opening a question the next one answers. Follow the story shape: chapter 1 has the hook, the promise, and the belief that breaks. A first partial answer lands before the halfway point. Chapter ${Math.floor(plan.chapters / 2) + 1} opens with a new question. The last contains the main answer, one thing to try, and the ending.\nJSON shape: {${HEAD}, "thread": "the running story or analogy and how it develops", "chapters": [{"title": "", "goal": "", "beats": [""], "openLoop": ""}]}`,
   });
   const chapters: ScriptDraft['chapters'] = [],
     scenes: ScriptScene[] = [],
@@ -124,15 +136,16 @@ export async function writeScript(
       {
         system,
         effort: 'medium',
-        prompt: `${brief}\n\nOUTLINE\nThread: ${o.thread}\n${o.chapters.map((q, k) => `${k + 1}. ${q.title}: ${q.goal}\n${q.beats.map((b) => `   - ${b}`).join('\n')}\n   leaves open: ${q.openLoop}`).join('\n')}\n\n${soFar ? `NARRATION SO FAR (do not repeat its jokes or explanations)\n${soFar}\n\n` : `Open with this hook: ${o.hooks[o.chosenHook]?.text}\n\n`}Write chapter ${i + 1} only: "${c.title}". About ${per} words in scenes of ${plan.wordsPerScene[0]}-${plan.wordsPerScene[1]} words, with one "interrupt" scene. ${i === 0 ? 'Scene 1 has purpose "hook".' : 'Continue mid-flow, no recap.'} ${last ? 'Include the "payoff", and finish with a scene of purpose "ending".' : 'Do not conclude the video.'}\nJSON shape: {"scenes": [${SCENE_SHAPE}]}`,
+        prompt: `${brief}\n\nOUTLINE\nThread: ${o.thread}\n${o.chapters.map((q, k) => `${k + 1}. ${q.title}: ${q.goal}\n${q.beats.map((b) => `   - ${b}`).join('\n')}\n   leaves open: ${q.openLoop}`).join('\n')}\n\n${soFar ? `NARRATION SO FAR (do not repeat its jokes or explanations)\n${soFar}\n\n` : `Open with this hook: ${o.hooks[o.chosenHook]?.text}\n\n`}Write chapter ${i + 1} only: "${c.title}". About ${per} words in scenes of ${plan.wordsPerScene[0]}-${plan.wordsPerScene[1]} words, with one "interrupt" scene. ${i === 0 ? 'Scene 1 has purpose "hook". Do not give the main answer away.' : 'Continue mid-flow, no recap.'} ${i === Math.floor(o.chapters.length / 2) ? 'Its first scene has purpose "curiosity" and asks a new question the answers so far do not settle.' : ''} ${last ? 'Include the "payoff", and finish with a scene of purpose "ending".' : 'Do not conclude the video.'}\nJSON shape: {"scenes": [${SCENE_SHAPE}]}`,
       },
       (v) => {
         const n = countWords({ scenes: v.scenes });
         return [
-          ...(n < cp.words * 0.8 || n > cp.words * 1.22
+          ...(n < cp.words * 0.7 || n > cp.words * 1.22
             ? [`This chapter is ${n} words; it must be about ${cp.words}.`]
             : []),
           ...rambling(v.scenes, scenes),
+          ...claimsToBeExpert(v.scenes),
         ].slice(0, 8);
       },
     );
@@ -150,10 +163,9 @@ export async function writeThumbnails(
 ): Promise<ThumbnailDef[]> {
   const T = z.object({ thumbnails: z.array(ThumbnailDef).min(3) });
   const r = await askJson(T, {
-    system:
-      "You design YouTube thumbnails for an animated stickman channel. A thumbnail is read in half a second at the size of a postage stamp: one face, one object, at most four words, one question in the viewer's head.",
+    system: `You design YouTube thumbnails for an animated stickman channel. A thumbnail is read in half a second at the size of a postage stamp: one main subject, one clear emotion, at most four words, one question in the viewer's head.\n\n${creatorGuide()}`,
     effort: 'low',
-    prompt: `Video: ${title}\nBig idea: ${bigIdea}\nHook: ${hook}\n\nDesign 3 thumbnails with different layouts and different angles on the idea. The headline must not repeat the title, and must be true to the video.\nLayouts: big-face (huge reaction, one prop), point (character points at a prop), versus (two props compared, character torn between them), tiny-vs-huge (small character facing a giant prop).\nBackground: yellow, orange, blue, green, red, purple, pink, teal. Expressions: shocked, surprised, scared, angry, smug, confused, laughing, dizzy, skeptical, excited. Poses: shock, surprised, shrug, panic, facepalm, think, scared, celebrate, laugh.\nCast: ${Object.keys(CAST).join(', ')}. Props: ${props}\nJSON shape: {"thumbnails": [{"layout": "", "headline": "2-4 words", "highlight": "the one word to shout", "background": "", "cast": "stix", "expression": "", "pose": "", "prop": "", "propLabel": "only for props with a label, max 8 characters", "prop2": "versus only", "prop2Label": "", "idea": "why someone clicks"}]}`,
+    prompt: `Video: ${title}\nBig idea: ${bigIdea}\nHook: ${hook}\n\nDesign 3 thumbnails with different layouts and different angles on the idea. The headline must not repeat the title: it adds a second piece of the puzzle, and is true to the video.\nLayouts: big-face (huge reaction, one prop), point (character points at a prop), versus (two props compared, character torn between them), tiny-vs-huge (small character facing a giant prop).\nBackground: yellow, orange, blue, green, red, purple, pink, teal. Expressions: shocked, surprised, scared, angry, smug, confused, laughing, dizzy, skeptical, excited. Poses: shock, surprised, shrug, panic, facepalm, think, scared, celebrate, laugh.\nCast: ${Object.keys(CAST).join(', ')}. Props: ${props}\nJSON shape: {"thumbnails": [{"layout": "", "headline": "2-4 words", "highlight": "the one word to shout", "background": "", "cast": "${readChannel().host}", "expression": "", "pose": "", "prop": "", "propLabel": "only for props with a label, max 8 characters", "prop2": "versus only", "prop2Label": "", "idea": "why someone clicks"}]}`,
   });
   return r.thumbnails.slice(0, 3);
 }

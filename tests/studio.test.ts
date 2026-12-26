@@ -50,6 +50,9 @@ const { fitTags, fitHashtags, packagingProblems } = await import('../src/storyte
 const { rambling, lintScript, planFor } = await import('../src/storytelling/structure');
 const { passages } = await import('../src/storytelling/guide');
 const { AGES, audienceNote } = await import('../src/storytelling/audience');
+const { reading, firstTest } = await import('../src/storytelling/results');
+const { ownerCheck, sourceTable } = await import('../src/storytelling/check');
+const { pitchProblems } = await import('../src/research/pitch');
 const { closeBrowser } = await import('../src/render/engine');
 
 let server: Server, base: string;
@@ -128,7 +131,7 @@ test('titles, tags and hashtags are written from real searches and tidied', () =
   assert.match(youtubeDetails(loadProject(id)).description, /#ChatGPT #AIexplained #ai/);
 });
 test('the creator\u2019s rules, voice, age group and own take reach the writer', async () => {
-  assert.match((await call('GET', '/api/style')).rules, /Get to the point/);
+  assert.match((await call('GET', '/api/style')).rules, /Never mislead to get a click/);
   await call('PUT', '/api/style', { rules: 'Always mention a duck.' });
   const learn = new FormData();
   learn.append('text', 'too short');
@@ -176,6 +179,183 @@ test('ideas come with evidence, and dead or unsafe links are dropped', async () 
   );
   assert.equal((await call<any[]>('GET', '/api/projects')).length, 1);
 });
+test('a video starts with a pitch, and nothing is made until the owner chooses', async () => {
+  const before = calls().length;
+  assert.equal((await call('POST', '/api/pitch/build', { angle: 0 })).code, 200);
+  assert.match((await finished()).message!, /no pitch to choose/);
+  const d = topic('Robots');
+  d.set('format', 'long');
+  await call('POST', '/api/pitch', d);
+  assert.equal((await finished()).state, 'done');
+  assert.deepEqual(calls().slice(before), ['research', 'pitch']);
+  assert.match(heard('pitch'), /EARLIER VIDEOS[^]*Why ChatGPT Sounds Right/);
+  assert.match(heard('pitch'), /no results yet/);
+  const pitch = await call('GET', '/api/pitch');
+  assert.equal(pitch.angles.length, 3);
+  assert.equal(pitch.titles.length, 5);
+  assert.ok(pitch.sources.length > 0);
+  assert.equal(pitch.research, undefined);
+  assert.equal((await call('POST', '/api/pitch/build', { angle: 7 })).code, 200);
+  assert.equal((await finished()).state, 'failed');
+  assert.ok(await call('GET', '/api/pitch'), 'a wrong choice must not lose the pitch');
+
+  await call('POST', '/api/pitch/build', { angle: 2, title: 'My Own Title', render: false });
+  const job = await finished();
+  assert.equal(job.state, 'done');
+  assert.equal(
+    calls().filter((k) => k === 'research').length,
+    calls()
+      .slice(0, before)
+      .filter((k) => k === 'research').length + 1,
+  );
+  assert.match(
+    heard('script'),
+    /Mystery or experiment story[^]*The mystery angle\.[^]*What does mystery answer\?[^]*My Own Title/,
+  );
+  const v = await call('GET', `/api/projects/${job.projectId}`),
+    p = v.project;
+  assert.equal(p.script.title, 'My Own Title');
+  assert.equal(p.script.altTitles.length, 2);
+  assert.equal(p.shorts.length, 2);
+  // Repairs are used only when they do not break a rule.
+  assert.match(p.scenes[1].lines[0].text, /never seen/);
+  assert.doesNotMatch(JSON.stringify(p.scenes[2].lines), /doctor/);
+  assert.deepEqual(
+    p.checks.map((c: any) => c.state),
+    ['pass', 'look', 'pass', 'pass', 'fixed', 'pass', 'look', 'pass'],
+  );
+  const doc = fs.readFileSync(path.join(dir, 'projects', p.id, 'script.md'), 'utf8');
+  assert.deepEqual(
+    [...doc.matchAll(/^## (\d)\. (.*)$/gm)].map((m) => m[2]),
+    [
+      'Title',
+      'Thumbnail',
+      'Core question and short answer',
+      'Hook',
+      'Script',
+      'Description',
+      'Shorts',
+      'Sources',
+      'Owner check',
+    ],
+  );
+  assert.match(doc, /\| 0:00 \|/);
+
+  await call('POST', `/api/projects/${p.id}/shorts/5`, {});
+  assert.match((await finished()).message!, /does not exist/);
+  await call('DELETE', `/api/projects/${p.id}`);
+});
+test('channel settings reach the writer, and empty ones are named', async () => {
+  const { channel } = await call('GET', '/api/status');
+  assert.deepEqual(channel.missing, ['channel name', 'audience', 'character name', 'character personality']);
+  assert.match(heard('script'), /neutral narrator with no name/);
+  await call('PUT', '/api/style', {
+    channel: { name: 'Odd Minds', host: 'zoe', hostName: 'Mira', personality: 'clumsy' },
+  });
+  assert.deepEqual((await call('GET', '/api/status')).channel.missing, ['audience']);
+  assert.equal((await call('PUT', '/api/style', { channel: { host: 'mickey' } })).code, 400);
+  const { creatorGuide } = await import('../src/storytelling/guide');
+  assert.match(creatorGuide(), /Odd Minds[^]*cast id "zoe", called Mira/);
+  const { directorSystem } = await import('../src/scene-generator/prompt');
+  assert.match(directorSystem('long'), /main character is "zoe"/);
+  fs.rmSync(path.join(dir, 'my-style', 'channel.json'));
+});
+test('claims without a real source are marked for the owner', () => {
+  const p = loadProject(id);
+  p.research!.facts = [
+    {
+      text: 'a',
+      confidence: 'web',
+      source: 'https://good.test/a',
+      authors: 'Killingsworth and Gilbert',
+      year: '2010',
+      limits: 'an app sample',
+      measured: 'x',
+    },
+    {
+      text: 'b',
+      confidence: 'general-knowledge',
+      source: undefined,
+      authors: undefined,
+      year: undefined,
+      limits: undefined,
+      measured: undefined,
+    },
+  ];
+  p.scenes = p.scenes.slice(0, 1);
+  p.scenes[0].claims = [
+    { text: 'one', kind: 'verified', fact: 'F1', source: undefined },
+    { text: 'two', kind: 'verified', fact: 'F2', source: undefined },
+    { text: 'three', kind: 'verified', fact: 'F9', source: undefined },
+    { text: 'four', kind: 'analogy', fact: undefined, source: undefined },
+  ];
+  assert.deepEqual(
+    sourceTable(p).map((c) => [c.claim, c.verified, c.study, c.limits]),
+    [
+      ['one', true, 'Killingsworth and Gilbert, 2010', 'an app sample'],
+      ['two', false, '', ''],
+      ['three', false, '', ''],
+    ],
+  );
+  const list = ownerCheck(p).join('\n');
+  assert.equal(list.match(/\[UNVERIFIED\]/g)!.length, 2);
+  assert.match(list, /current rules on AI disclosure/);
+});
+test('YouTube numbers are only judged against enough similar videos', async () => {
+  const row = (id: string, ctr: number | null, at30: number | null, viewed: number | null, seconds = 480) => ({
+    id,
+    format: 'long' as const,
+    seconds,
+    ctr,
+    at30,
+    viewed,
+  });
+  const usual = ['a', 'b', 'c'].map((x) => row(x, 5, 60, 30));
+  assert.match(reading(row('x', 2, 60, 30), usual.slice(0, 2)), /Too early/);
+  assert.match(reading(row('x', 2, 60, 30, 60), usual), /Too early/);
+  assert.match(reading(row('x', 2, 60, 30), usual), /title or thumbnail/);
+  assert.match(reading(row('x', 6, 30, 15), usual), /^Good clicks, but a big early drop/);
+  assert.match(reading(row('x', 5, 60, 15), usual), /left in the middle/);
+  assert.match(reading(row('x', 5, 60, 30), usual), /In line/);
+  assert.equal(reading(row('x', null, null, null), usual), '');
+  assert.equal((await call('PUT', `/api/results/${id}`, { ctr: 140 })).code, 400);
+  const { rows } = await call('PUT', `/api/results/${id}`, { ctr: 4.5, lesson: 'Shorter hook' });
+  assert.equal(rows.find((r: any) => r.id === id).ctr, 4.5);
+  const made = (approach: any, k = 480) => ({ ...rows[0], approach, seconds: k, format: 'long', host: 'stix' });
+  assert.equal(firstTest([made('myth'), made('myth'), made('myth'), made('why'), made('why', 60)]).made, 3);
+});
+test('the retention rules of the guide are enforced', () => {
+  const plan = planFor(60, 'short'),
+    good = loadProject(id),
+    script = (change: (s: typeof good) => void) => {
+      const p = structuredClone(good);
+      change(p);
+      return lintScript({ ...p.script, scenes: p.scenes } as never, plan, 99).join('\n');
+    };
+  assert.equal(
+    script(() => {}),
+    '',
+  );
+  assert.match(
+    script((p) => (p.scenes[1].purpose = 'payoff')),
+    /given away in the opening/,
+  );
+  assert.match(
+    script((p) => (p.scenes[4].lines[0].text += ' Trust me, I am a trained psychologist.')),
+    /claim to be an expert/,
+  );
+  assert.match(
+    script((p) => p.scenes.slice(-2).forEach((s) => (s.lines[0].text += ' Subscribe.'))),
+    /at most once/,
+  );
+  const long = { ...good.script, scenes: good.scenes } as never;
+  assert.match(lintScript(long, planFor(480, 'long'), 99).join('\n'), /Around the middle/);
+  const angles = [1, 2, 3].map((n) => ({ approach: 'why' as const, angle: 'a', question: `${n}` }));
+  assert.match(
+    pitchProblems({ angles, best: 0, why: '', titles: ['Why Your A', 'Why Your B', 'Why Your C', 'D', 'E'] }).join(),
+    /start with the same words/,
+  );
+});
 test('rambling is caught, good scripts are left alone', () => {
   const say = (...t: string[]) => [
     { lines: t.map((text) => ({ speaker: 'narrator', text, emotion: 'neutral' as const, pause: 0 })) },
@@ -200,6 +380,7 @@ test('upload details stay inside YouTube\u2019s limits', () => {
     description: `${'y'.repeat(200)} #tag`,
     tags: ['a'],
     hashtags: [],
+    shorts: [],
   };
   assert.equal(packagingProblems(bad).length, 5);
   assert.ok(passages('a'.repeat(700_000)).length < 61_000);

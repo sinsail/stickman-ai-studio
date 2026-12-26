@@ -1,6 +1,7 @@
 import React, { useRef, useState } from 'react';
-import { api, STATUS, type Draft, type Job, type Row, type IdeaList, type Status } from './api';
+import { api, STATUS, type Draft, type Job, type Row, type IdeaList, type Pitch, type Status } from './api';
 import type { Age } from '../../storytelling/audience';
+import { PitchPanel } from './PitchPanel';
 import { AGE_OPTIONS, Ideas } from './Ideas';
 import { Choice, LOOKS, Pick, VoicePicker } from './parts';
 
@@ -13,6 +14,7 @@ const LENGTHS: Record<string, [string, string][]> = {
     ['60', '1 minute'],
     ['180', '3 minutes'],
     ['300', '5 minutes'],
+    ['480', '8 minutes'],
     ['600', '10 minutes'],
     ['900', '15 minutes'],
     ['1200', '20 minutes'],
@@ -28,8 +30,8 @@ const NewVideo: React.FC<Shared & { ideas: IdeaList | null }> = ({ status, busy,
   const [f, setF] = useState({
       topic: '',
       url: '',
-      format: 'short',
-      duration: '60',
+      format: 'long',
+      duration: '480',
       age: 'everyone',
       audience: '',
       take: '',
@@ -50,7 +52,8 @@ const NewVideo: React.FC<Shared & { ideas: IdeaList | null }> = ({ status, busy,
     const d = new FormData();
     for (const [k, v] of Object.entries(f)) d.append(k, v.trim());
     for (const x of files.current?.files ?? []) d.append('files', x);
-    api('/api/create', d).catch(fail);
+    // With Claude, every video starts with a pitch and waits for your choice.
+    api(offline ? '/api/create' : '/api/pitch', d).catch(fail);
   };
   return (
     <form className="new" onSubmit={submit}>
@@ -64,6 +67,7 @@ const NewVideo: React.FC<Shared & { ideas: IdeaList | null }> = ({ status, busy,
       />
       <Ideas
         list={ideas}
+        topics={status.channel.topics}
         age={f.age as Age}
         setAge={set('age')}
         format={f.format as 'short' | 'long'}
@@ -98,7 +102,7 @@ const NewVideo: React.FC<Shared & { ideas: IdeaList | null }> = ({ status, busy,
             ['short', 'Short, vertical'],
             ['long', 'Widescreen'],
           ]}
-          onChange={(v) => setF((s) => ({ ...s, format: v, duration: v === 'short' ? '60' : '180' }))}
+          onChange={(v) => setF((s) => ({ ...s, format: v, duration: v === 'short' ? '60' : '480' }))}
         />
         <Pick label="Length" value={f.duration} options={LENGTHS[f.format]} onChange={set('duration')} />
       </div>
@@ -116,6 +120,9 @@ const NewVideo: React.FC<Shared & { ideas: IdeaList | null }> = ({ status, busy,
         />
       </label>
       <p className="note">
+        {status.channel.missing.length > 0 && (
+          <>Not filled in yet: {status.channel.missing.join(', ')}. Until then the narrator stays neutral. </>
+        )}
         Every script follows your rules{status.voice ? ' and sounds like you' : ''}. Change them in{' '}
         <a href="#style">My style</a>.
       </p>
@@ -124,11 +131,15 @@ const NewVideo: React.FC<Shared & { ideas: IdeaList | null }> = ({ status, busy,
         <div className="row">
           <label>
             More about them
-            <input value={f.audience} onChange={type('audience')} placeholder="curious beginners" />
+            <input
+              value={f.audience}
+              onChange={type('audience')}
+              placeholder={status.channel.audience || 'curious beginners'}
+            />
           </label>
           <label>
             Tone
-            <input value={f.tone} onChange={type('tone')} placeholder="funny, warm, a little dramatic" />
+            <input value={f.tone} onChange={type('tone')} placeholder={status.channel.tone} />
           </label>
           <Pick
             label="Depth"
@@ -144,16 +155,20 @@ const NewVideo: React.FC<Shared & { ideas: IdeaList | null }> = ({ status, busy,
       </details>
       <div className="acts">
         <button className="go big" disabled={busy || (!f.topic.trim() && !hasSource) || (offline && !hasSource)}>
-          Make the video
+          {offline ? 'Make the video' : 'Show me three angles'}
         </button>
-        <label className="tick">
-          <input
-            type="checkbox"
-            checked={f.render === 'true'}
-            onChange={(e) => set('render')(String(e.target.checked))}
-          />
-          Render the MP4 too
-        </label>
+        {offline ? (
+          <label className="tick">
+            <input
+              type="checkbox"
+              checked={f.render === 'true'}
+              onChange={(e) => set('render')(String(e.target.checked))}
+            />
+            Render the MP4 too
+          </label>
+        ) : (
+          <span className="note">Nothing is made until you choose one.</span>
+        )}
         {status.sample && (
           <button
             type="button"
@@ -191,12 +206,13 @@ export const Home: React.FC<
     rows: Row[];
     drafts: Draft[];
     ideas: IdeaList | null;
+    pitch: Pitch | null;
     job: Job | null;
     stop: () => void;
     reload: () => void;
     trash: (r: Row) => void;
   }
-> = ({ rows, drafts, ideas, job, stop, reload, trash, ...shared }) => {
+> = ({ rows, drafts, ideas, pitch, job, stop, reload, trash, ...shared }) => {
   const { status, busy, fail, open } = shared,
     [render, setRender] = useState(true);
   if (busy && job && !job.projectId && !job.inline) return <Progress job={job} stop={stop} />;
@@ -242,7 +258,11 @@ export const Home: React.FC<
           </label>
         </section>
       )}
-      <NewVideo {...shared} ideas={ideas} />
+      {pitch ? (
+        <PitchPanel key={pitch.at} {...{ pitch, busy, fail, reload }} />
+      ) : (
+        <NewVideo {...shared} ideas={ideas} />
+      )}
       {rows.length > 0 && (
         <section className="library">
           <h2>Your videos</h2>

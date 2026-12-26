@@ -47,21 +47,30 @@ Instead of a Claude key you can sign in with `ant auth login` ([ant CLI](https:/
 
 Enter a topic, link or files, choose format and length, and press **Make the video**. You can stop at any time. If the connection drops or you reach a usage limit, the video waits under **Unfinished videos**, and **Carry on** continues without redoing what Claude already wrote.
 
-**Not sure what to make?** Open **Find a trending topic**, choose an age group and country, and get six ideas from Google's rising searches, YouTube's search suggestions and a web search for what is popular on social media. Each idea links to its evidence. Nobody can promise that a video goes viral, and the studio does not pretend to.
+**Not sure what to make?** Open **Find a trending topic**, choose an age group and country, and get five ideas from Google's rising searches, YouTube's search suggestions and a web search for what is popular on social media. Each idea links to its evidence. Nobody can promise that a video goes viral, and the studio does not pretend to.
 
 **Age group** changes the words, examples, jokes and limits: Kids, Teens, Young adults, Adults, 45+ or Everyone. **Your own take** puts your opinion or story at the centre of the script. It is what separates your video from one made by a prompt alone.
 
-**My style** holds two things that go into every script, edit and title:
+**Every video starts with a pitch.** The studio researches the topic, then shows three angles (each with its format and the one question it answers), five titles, its own pick and the main sources. Then it stops. Nothing is made until you choose an angle and a title.
 
-- **Script rules.** The starter rules make the script get to the point, never repeat itself and aim the hook at one person. Change them as you like. The studio also checks each script for stalling, repetition and a late first answer, and sends it back to be fixed.
-- **My voice.** Give it something you wrote, even a whole book, and the narrator talks the way you do. The writing goes to Claude once and is not kept; only a short description of your style is saved, in `my-style/`, which is never committed. Use only your own writing.
+The script then goes through a final checklist: does the first line match the title, is the answer held back at the start but fully given later, is there a new question in the middle, does every fact have a source, is any claim stronger than its evidence. What fails is repaired. What could not be repaired, and every claim without a source (`[UNVERIFIED]`), is listed for you under **Checks**. **Publish → Full package** has it all in one document, from title to sources, and two Shorts you can turn into videos with one click.
+
+**My style** goes into every pitch, script, edit and title:
+
+- **My channel.** Name, topics, audience, and who hosts. Until you fill these in, the narrator stays neutral.
+- **Script rules.** The channel guide: formats, research, titles, thumbnails, hook, structure and safety. Change it as you like.
+- **My voice.** Give it something you wrote, even a whole book, and the narrator talks the way you do. The writing goes to Claude once and is not kept; only a short description of your style is saved. Use only your own writing.
+
+It is all kept in `my-style/`, which is never committed.
+
+**Results** is where you copy in three numbers from YouTube Studio: click-through rate, still watching at 30 seconds, and average viewed. The studio compares each video with others of similar length and says what to work on, and the next pitch takes the numbers into account. It does not judge until there are at least three similar videos to compare with.
 
 Then, in the video:
 
 - **Edit**: say what to change, or switch to one of the other two opening hooks.
 - **Under the player**: play one scene, type new words, move, copy or delete it, or ask for a different version.
 - **Look**: style, subtitles, speed, narrator, your own voice recording, music.
-- **Publish**: thumbnails, five titles, tags and hashtags based on what people type into YouTube, and a description with chapters, sources and an AI disclosure, ready to paste.
+- **Publish**: thumbnails, three titles, tags and hashtags based on what people type into YouTube, and a description with chapters, sources and an AI disclosure, ready to paste.
 - **Checks** and **Versions**: quality results, and every earlier version one click away.
 - **Render final video**, watch it, download it, approve it.
 
@@ -77,6 +86,8 @@ Deleting a video moves it to `projects/.trash`. The studio answers only your own
 | `npm run video -- --sample` | A finished example, no Claude needed |
 | `npm run ideas -- --niche "space" --country US --age teens` | What people are curious about now |
 | `npm run style -- --file my-writing.docx` | Learn your voice. Without a file: show your rules and voice |
+| `npm run video -- --pick 2 --title 1` | Choose from the last pitch (`--pick best` lets the studio choose) |
+| `npm run results` | What your YouTube numbers say |
 | `npm run titles` | New titles, description, tags and hashtags |
 | `npm run edit -- "Make the opening more interesting"` | Change it in plain English |
 | `npm run scene -- --id 4` | Draw one scene |
@@ -91,7 +102,7 @@ Deleting a video moves it to `projects/.trash`. The studio answers only your own
 | `npm run resume` | Carry on with a video that stopped halfway |
 | `npm run projects` | List projects. Add `--project <id>` to any command |
 
-Options for `video`: `--duration 30s|60s|3m|5m|10m|15m|20m`, `--format short|long`, `--age everyone|kids|teens|young-adults|adults|older`, `--take "your own opinion"`, `--audience`, `--tone`, `--complexity simple|medium|deep`, `--style classic|notebook|pastel|bold`, `--voice bella|sarah|michael|george|...`, `--final`, `--no-render`.
+Options for `video`: `--duration 30s|60s|3m|5m|8m|10m|15m|20m` (8 minutes unless you say otherwise), `--format short|long`, `--age everyone|kids|teens|young-adults|adults|older`, `--take "your own opinion"`, `--audience`, `--tone`, `--complexity simple|medium|deep`, `--style classic|notebook|pastel|bold`, `--voice bella|sarah|michael|george|...`, `--final`, `--no-render`.
 
 Nothing is ever published. `approve` refuses to run until the final file matches the current project, and only copies a file on your computer.
 

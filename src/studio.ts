@@ -5,7 +5,7 @@ import { config, p as root } from './core/config';
 import { withJob } from './core/job';
 import { PROP_TYPES } from './core/catalog';
 import type { Report } from './core/progress';
-import { DIMENSIONS, Project, ProjectInput, Settings, ThumbnailDef } from './core/schema';
+import { DIMENSIONS, Project, ProjectInput, Settings, ThumbnailDef, type Research } from './core/schema';
 import { commitProject, newId, projectDir, saveProject, writeJson } from './core/store';
 import { resolveVideo } from './animation-engine/resolve';
 import { checkProject } from './quality';
@@ -16,6 +16,10 @@ import { directScenes } from './scene-generator';
 import { sceneId, writeScript, writeThumbnails } from './scriptwriter';
 import { brain, UnusableReply } from './scriptwriter/llm';
 import { draftFromText } from './scriptwriter/offline';
+import { chosen, dropPitch, lastPitch } from './research/pitch';
+import { readChannel } from './storytelling/channel';
+import { finalCheck, ownerCheck, sourceTable, type CheckResult } from './storytelling/check';
+import { APPROACHES } from './storytelling/formats';
 import { writePackaging, type Packaging } from './storytelling/packaging';
 import { youtubeDetails } from './storytelling/youtube';
 import { exportSubtitles } from './subtitles/export';
@@ -27,6 +31,8 @@ export interface Draft {
   createdAt: string;
   input: ProjectInput;
   settings: Settings;
+  /** Already done for the pitch, so it is not done again. */
+  research?: Research;
   error?: string;
   /** Set once the title is known, so a resumed video finds the narration it already recorded. */
   projectId?: string;
@@ -68,7 +74,39 @@ export async function createProject(rawInput: unknown, rawSettings: unknown, rep
     throw new Error(
       'Writing about a topic needs Claude. Set ANTHROPIC_API_KEY or install Claude Code, or give a --source file to get a rough draft. To see a finished example: npm run video -- --sample',
     );
-  return runDraft({ id: `d${Date.now()}`, createdAt: new Date().toISOString(), input, settings }, report);
+  return runDraft({ ...fresh(), input, settings }, report);
+}
+const fresh = () => ({ id: `d${Date.now()}`, createdAt: new Date().toISOString() });
+/** Stage 2: build the video the owner picked from the pitch. */
+export async function createFromPitch(choice: unknown, report: Report): Promise<Project> {
+  const pitch = lastPitch();
+  if (!pitch) throw new Error('There is no pitch to choose from. Start with a topic.');
+  const input = chosen(pitch, choice);
+  dropPitch();
+  return runDraft({ ...fresh(), input, settings: pitch.settings, research: pitch.research }, report);
+}
+/** One of the two Shorts that were cut out of a long video, as a video of its own. */
+export async function createShort(p: Project, n: number, report: Report): Promise<Project> {
+  const s = p.shorts[n];
+  if (!s) throw new Error('That Short does not exist.');
+  const input = ProjectInput.parse({
+    ...p.input,
+    url: undefined,
+    sourceFiles: [],
+    duration: 40,
+    title: s.title,
+    question: '',
+    angle: `Keep closely to this draft and open with its first line: ${s.script}`,
+  });
+  return runDraft(
+    {
+      ...fresh(),
+      input,
+      settings: Settings.parse({ ...p.settings, format: 'short', voice: { ...p.settings.voice, speed: 1 } }),
+      research: p.research,
+    },
+    report,
+  );
 }
 /** Carry on with a stopped video. Everything Claude already wrote is reused. */
 export async function resumeDraft(id: string, report: Report): Promise<Project> {
@@ -86,7 +124,7 @@ async function runDraft(draft: Draft, report: Report): Promise<Project> {
   save(draft);
   try {
     const p = await withJob({ replies: path.join(dir, 'replies') }, () =>
-      build(structuredClone(draft.input), structuredClone(draft.settings), report, (title) => {
+      build(structuredClone(draft.input), structuredClone(draft.settings), draft.research, report, (title) => {
         draft.projectId ??= newId(title);
         save(draft);
         return draft.projectId;
@@ -104,6 +142,7 @@ async function runDraft(draft: Draft, report: Report): Promise<Project> {
 async function build(
   input: ProjectInput,
   settings: Settings,
+  known: Research | undefined,
   report: Report,
   claimId: (title: string) => string,
 ): Promise<Project> {
@@ -116,17 +155,31 @@ async function build(
     }[brain()],
     level: brain() === 'offline' ? 'warn' : 'info',
   });
-  const r = await research(input, report);
+  const r = known ? { data: known, sources: [] } : await research(input, report);
   if (!input.topic) input.topic = r.sources[0]?.title ?? 'Untitled';
   report({
     stage: 'research',
     level: 'done',
     message: `${r.data.facts.length} facts from ${r.data.sources.length} source${r.data.sources.length === 1 ? '' : 's'}`,
   });
-  const script =
-    brain() === 'offline'
-      ? draftFromText(input, settings, r.sources)
-      : await writeScript(input, settings, r.data, report);
+  let script =
+      brain() === 'offline'
+        ? draftFromText(input, settings, r.sources)
+        : await writeScript(input, settings, r.data, report),
+    checks: CheckResult[] = [],
+    shorts: Project['shorts'] = [];
+  if (input.title) script.title = input.title;
+  if (brain() !== 'offline')
+    try {
+      ({ script, checks } = await finalCheck(script, r.data, input, settings, report));
+    } catch (e) {
+      if (!(e instanceof UnusableReply)) throw e;
+      report({
+        stage: 'check',
+        level: 'warn',
+        message: 'The final checklist could not be done. Read the script yourself.',
+      });
+    }
   const words = script.scenes.map((s, i) => ({ ...s, id: sceneId(i) })),
     { scenes: _s, ...meta } = script;
   void _s;
@@ -140,7 +193,9 @@ async function build(
   const packageDraft = async () => {
     if (brain() === 'offline') return;
     try {
-      applyPackaging(meta, await writePackaging(script, narrationOf(words), input, settings, report));
+      const k = await writePackaging(script, narrationOf(words), input, settings, report);
+      applyPackaging(meta, k);
+      shorts = k.shorts;
     } catch (e) {
       if (!(e instanceof UnusableReply)) throw e;
     }
@@ -165,6 +220,9 @@ async function build(
     script: meta,
     scenes,
     thumbnails,
+    host: readChannel().host,
+    checks,
+    shorts,
   });
   await fitDuration(p, report);
   writeScriptDoc(p);
@@ -184,7 +242,9 @@ function applyPackaging(to: Project['script'], k: Packaging) {
 /** Fresh titles, description, tags and hashtags for the video as it is now. */
 export async function repackage(p: Project, report: Report) {
   if (brain() === 'offline') throw new Error('New titles need Claude (Claude Code or an API key).');
-  applyPackaging(p.script, await writePackaging(p.script, narrationOf(p.scenes), p.input, p.settings, report));
+  const k = await writePackaging(p.script, narrationOf(p.scenes), p.input, p.settings, report, p.id);
+  applyPackaging(p.script, k);
+  p.shorts = k.shorts;
   writeScriptDoc(p);
   commitProject(p, 'New titles, description and tags');
   return p;
@@ -293,35 +353,46 @@ export async function produce(p: Project, quality: 'preview' | 'final', report: 
   fs.writeFileSync(projectDir(p.id, 'youtube.txt'), `${y.title}\n\n${y.description}\n\n${y.tags.join(', ')}\n`);
   return { file, qc: await checkProject(p, report, { listen: quality === 'final' }) };
 }
-/** A readable version of everything the pipeline decided. */
+const cell = (s: string) =>
+  s
+    .replace(/\|/g, '/')
+    .replace(/\s*\n\s*/g, ' ')
+    .trim() || '-';
+/** The finished package in one readable document, in the order of the channel's guide. */
 export function writeScriptDoc(p: Project) {
   const c = p.script,
-    md = [
-      `# ${c.title}`,
-      c.description,
-      `**Big idea:** ${c.bigIdea}`,
-      '## Hooks',
-      ...c.hooks.map(
-        (h, i) =>
-          `${i + 1}. ${i === c.chosenHook ? '**(used)** ' : ''}*${h.style}*: ${h.text}${h.visual ? ` (${h.visual})` : ''}`,
-      ),
-      `## Music\n${c.musicMood}. ${c.musicNotes}`,
-      '## Scenes',
-      ...p.scenes.flatMap((s, i) => [
-        `### Scene ${i + 1}: ${s.purpose}`,
-        ...s.lines.map((l) => `> **${l.speaker}** (${l.emotion}): ${l.text}`),
-        `**On screen:** ${s.visual}`,
-        `**Background:** ${s.background.type}. **Transition:** ${s.transition}`,
-        ...(s.sfx.length ? [`**Sound effects:** ${s.sfx.map((x) => `${x.sound} at "${x.at}"`).join(', ')}`] : []),
-        `**Animation:** ${s.timeline.map((a) => `${a.at}: ${a.target} ${a.do}${a.to !== undefined ? ` ${a.to}` : ''}${a.into ? ` into ${a.into}` : ''}`).join('; ')}`,
-        ...(s.claims.length
-          ? [`**Facts:** ${s.claims.map((x) => `${x.text} [${x.kind}${x.source ? `, ${x.source}` : ''}]`).join(' ')}`]
-          : []),
-      ]),
-      ...(p.research?.sources.length
-        ? ['## Sources', p.research.sources.map((s) => `- ${s.title} ${s.url}`).join('\n')]
-        : []),
-    ];
+    v = resolveVideo(p),
+    at = (i: number) => {
+      const s = Math.round(v.starts[i] / p.settings.fps);
+      return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+    },
+    q = p.input.question || p.research?.coreQuestion || '';
+  const md = [
+    `# ${c.title}`,
+    `## 1. Title\n**${c.title}**${c.altTitles.map((t) => `\n- Backup: ${t}`).join('')}`,
+    `## 2. Thumbnail\n${p.thumbnails.map((t, i) => `${i + 1}. "${t.headline}": ${t.cast}, ${t.expression}, with ${[t.prop, t.prop2].filter(Boolean).join(' and ')}. ${t.idea}`).join('\n')}`,
+    `## 3. Core question and short answer\n${p.input.approach ? `Format: ${APPROACHES[p.input.approach]}\n\n` : ''}${q ? `**${q}**\n\n` : ''}${c.bigIdea}`,
+    `## 4. Hook\n${c.hooks.map((h, i) => `${i + 1}. ${i === c.chosenHook ? '**(best)** ' : ''}*${h.style}*: ${h.text}`).join('\n')}`,
+    `## 5. Script\n| Time | Narration | Visual | On-screen text |\n|---|---|---|---|\n${p.scenes
+      .map(
+        (s, i) =>
+          `| ${at(i)} | ${cell(s.lines.map((l) => (l.speaker === 'narrator' ? l.text : `**${l.speaker}:** ${l.text}`)).join(' '))} | ${cell(s.visual)} | ${cell(s.texts.map((t) => t.text).join(' / '))} |`,
+      )
+      .join('\n')}`,
+    `## 6. Description\n${youtubeDetails(p).description}`,
+    `## 7. Shorts\n${p.shorts.map((s, i) => `### ${i + 1}. ${s.title}\nHook: ${s.hook}\n\n${s.script}`).join('\n\n') || 'None for this video.'}`,
+    `## 8. Sources\n| Claim | Source | Link | Limits |\n|---|---|---|---|\n${sourceTable(p)
+      .map(
+        (x) =>
+          `| ${cell(x.claim)} | ${x.verified ? cell(x.study) : '[UNVERIFIED]'} | ${cell(x.link)} | ${cell(x.limits)} |`,
+      )
+      .join('\n')}`,
+    `## 9. Owner check\n${ownerCheck(p)
+      .map((x) => `- [ ] ${x}`)
+      .join('\n')}`,
+    p.checks.length &&
+      `### Final checklist\n${p.checks.map((x) => `- ${{ pass: 'Passed', fixed: 'Fixed', look: 'Look at this' }[x.state]}: ${x.name}${x.note ? `. ${x.note}` : ''}`).join('\n')}`,
+  ];
   fs.writeFileSync(path.join(projectDir(p.id), 'script.md'), md.filter(Boolean).join('\n\n'));
 }
 export { saveProject };

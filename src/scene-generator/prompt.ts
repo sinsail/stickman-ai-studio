@@ -18,6 +18,7 @@ import {
   TRANSITIONS,
 } from '../core/catalog';
 import type { Settings } from '../core/schema';
+import { readChannel } from '../storytelling/channel';
 import { EXAMPLES } from './examples';
 
 const list = (o: Record<string, string>) =>
@@ -42,6 +43,10 @@ WHAT GOOD LOOKS LIKE
 - On-screen text: 1 to 4 words, only when it lands a point. Captions already show the narration, so never repeat a sentence as text.
 - Use a diagram when the narration explains structure, comparison, sequence or numbers. Otherwise act it out. Never invent numbers for a chart: only use numbers from the narration, or omit values.
 - Vary it: change background, framing and staging between neighbouring scenes. Do not put stix at x 20 talking in every scene. Reuse recurring objects so the story feels connected.
+
+CAST RULES
+- The main character is "${readChannel().host}". Use it wherever the examples use stix.
+- Never draw or impersonate a real person who is named in the narration. Show their idea, their experiment or an object instead.
 
 STAGE (${format === 'short' ? 'vertical 1080x1920' : 'widescreen 1920x1080'})
 - x runs 0 (left edge) to 100 (right edge). Things stand on the ground at y 0; y is height above ground (${format === 'short' ? '45' : '57'} is head height, 80 is near the top).

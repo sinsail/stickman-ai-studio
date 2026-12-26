@@ -6,6 +6,7 @@ import { config, p as root } from '../core/config';
 import type { Report } from '../core/progress';
 import { readFile } from '../research';
 import { askJson, brain } from '../scriptwriter/llm';
+import { channelNote } from './channel';
 
 const rulesFile = () => path.join(config.style, 'rules.md'),
   voiceFile = () => path.join(config.style, 'voice.md');
@@ -33,11 +34,11 @@ export const clearVoice = () => fs.rmSync(voiceFile(), { force: true });
 export function creatorGuide() {
   const { rules, voice } = readGuide();
   return [
+    channelNote(),
     rules && `THE CREATOR'S RULES\n${rules}`,
     voice &&
       `THE CREATOR'S VOICE\nThe narrator talks like this person. Match rhythm, attitude, sentence length and humour. Do not reuse their example lines or mention their life unless the brief does.\n${voice}`,
-    (rules || voice) &&
-      'If any of this conflicts with the truth rules, the age group or the requested JSON, those come first.',
+    'If any of this conflicts with the truth rules, the age group or the requested JSON, those come first.',
   ]
     .filter(Boolean)
     .join('\n\n');

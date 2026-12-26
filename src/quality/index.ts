@@ -58,7 +58,9 @@ export async function checkProject(p: Project, report: Report, o: { listen?: boo
             ? [`${num(i)} runs ${R.duration.toFixed(1)} s without a cut`]
             : [],
       ),
-      ...(off > 0.2 ? [`the video is ${v.seconds.toFixed(0)} s; you asked for ${p.input.duration} s`] : []),
+      ...(off > 0.2 && (v.seconds > p.input.duration || off > 0.35)
+        ? [`the video is ${v.seconds.toFixed(0)} s; you asked for ${p.input.duration} s`]
+        : []),
     ],
     `${v.scenes.length} scenes, ${v.seconds.toFixed(1)} s`,
   );

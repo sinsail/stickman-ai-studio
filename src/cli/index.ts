@@ -19,12 +19,18 @@ import {
 import { resolveVideo } from '../animation-engine/resolve';
 import { approve, renderScene } from '../render';
 import { findIdeas } from '../research/ideas';
+import { lastPitch, makePitch, type Pitch } from '../research/pitch';
+import { brain } from '../scriptwriter/llm';
 import { closeBrowser } from '../render/engine';
 import { checks, installModels } from '../setup';
 import { AGE_IDS } from '../storytelling/audience';
+import { missingSettings, readChannel } from '../storytelling/channel';
+import { APPROACHES } from '../storytelling/formats';
 import { learnVoice, readGuide } from '../storytelling/guide';
+import { firstTest, resultRows } from '../storytelling/results';
 import { youtubeDetails } from '../storytelling/youtube';
 import {
+  createFromPitch,
   createProject,
   listDrafts,
   produce,
@@ -51,6 +57,8 @@ const { values: o, positionals } = parseArgs({
     take: { type: 'string' },
     niche: { type: 'string' },
     country: { type: 'string' },
+    pick: { type: 'string' },
+    title: { type: 'string' },
     duration: { type: 'string', short: 'd' },
     format: { type: 'string', short: 'f' },
     tone: { type: 'string' },
@@ -183,15 +191,18 @@ const doctor = () => {
 };
 const HELP = `${c.bold('Stickman AI Studio')}
 
-  npm run video -- --topic "How AI Actually Works" [--duration 60s] [--format short|long]
+  npm run video -- --topic "How AI Actually Works" [--duration 8m] [--format short|long]
   npm run video -- --url "https://example.com/article"
   npm run video -- --source notes.pdf --duration 3m
       --age ${AGE_IDS.join('|')}
       --take "your own opinion or story"
       --audience --tone --complexity simple|medium|deep --style classic|notebook|pastel|bold
       --voice michael|bella|...   --provider kokoro|elevenlabs|silent   --final   --no-render   --sample
+      Shows three angles and five titles, then waits for you.
+      --pick 1|2|3|best [--title 1..5|"your own"]   choose without being asked
   npm run ideas -- [--niche "space"] [--country US] [--age teens]   what people are curious about now
   npm run style [-- --file my-writing.docx]    your script rules, and learn your voice
+  npm run results                              what your YouTube numbers say (fill them in on the dashboard)
   npm run titles                               new titles, description and tags
   npm run edit -- "Make the opening hook more dramatic"
   npm run scene -- --id 4                      preview one scene
@@ -204,37 +215,104 @@ const HELP = `${c.bold('Stickman AI Studio')}
   npm run dashboard                            the same studio in your browser
   npm run setup | doctor`;
 
+const showPitch = (p: Pitch) => {
+  say(`\n${c.bold(p.input.topic.split('\n')[0])}`);
+  p.angles.forEach((a, i) =>
+    say(
+      `\n${i + 1}. ${c.bold(APPROACHES[a.approach])}${i === p.best ? c.green('  my pick') : ''}\n   ${a.angle}\n   ${c.dim(`Answers: ${a.question}`)}`,
+    ),
+  );
+  say(`\n${p.why}\n\n${c.bold(`Titles for angle ${p.best + 1}`)}`);
+  p.titles.forEach((t, i) => say(`  ${i + 1}. ${t}`));
+  say(`\n${c.bold('Main sources')}`);
+  for (const s of p.research.sources.slice(0, 6)) say(`  ${s.title} ${c.dim(s.url)}`);
+};
+/** Stage 1 always stops. Only --pick, which is the owner's own word, goes on. */
+async function choose(p: Pitch): Promise<{ angle: number; title: string } | null> {
+  const number = (v: string, most: number) => {
+    const n = Number(v);
+    if (!Number.isInteger(n) || n < 1 || n > most) throw new Error(`Choose a number from 1 to ${most}.`);
+    return n - 1;
+  };
+  const title = (v: string | undefined, angle: number) =>
+    !v ? (angle === p.best ? p.titles[0] : '') : /^[1-5]$/.test(v) ? p.titles[Number(v) - 1] : v;
+  if (o.pick) {
+    const angle = o.pick === 'best' ? p.best : number(o.pick, 3);
+    return { angle, title: title(o.title, angle) };
+  }
+  if (!process.stdin.isTTY || !tty) {
+    say(`\nChoose one: ${c.cyan(`npm run video -- --pick ${p.best + 1} --title 1`)}`);
+    return null;
+  }
+  const { createInterface } = await import('node:readline/promises'),
+    ask = createInterface({ input: process.stdin, output: process.stdout });
+  try {
+    const a = (await ask.question(`\nWhich angle, 1 to 3? (Enter for ${p.best + 1}, q to stop) `)).trim();
+    if (/^q/i.test(a)) return null;
+    const angle = a ? number(a, 3) : p.best;
+    const t = angle === p.best ? await ask.question('Which title, 1 to 5, or your own words? (Enter for 1) ') : '';
+    return { angle, title: title(t.trim(), angle) };
+  } finally {
+    ask.close();
+  }
+}
+async function showIdeas() {
+  const { ideas } = await findIdeas(
+    {
+      niche: o.niche ?? (cmd === 'ideas' ? words : ''),
+      country: o.country?.toUpperCase(),
+      age: one('age', o.age, AGE_IDS),
+      format: one('format', o.format, ['short', 'long']),
+    },
+    report,
+  );
+  for (const [i, x] of ideas.entries()) {
+    say(`\n${i + 1}. ${c.bold(x.topic)}  ${c.dim(x.timing)}\n   ${x.angle}\n   ${c.dim(x.why)}`);
+    for (const e of x.evidence) say(`   ${c.dim(e.url)}`);
+  }
+  say(`\nMake one: ${c.cyan('npm run video -- --topic "..."')}`);
+}
+
 async function main() {
   if (o.help || cmd === 'help') return say(HELP);
   switch (cmd) {
     case 'video': {
       const topic = o.topic ?? (words || undefined),
-        duration = seconds(o.duration) ?? (o.format === 'long' ? 180 : 60),
+        duration = seconds(o.duration) ?? (o.format === 'short' ? 60 : 480),
         format = one('format', o.format, ['short', 'long']) ?? (duration <= 60 ? 'short' : 'long');
-      const p = o.sample
-        ? sampleProject()
-        : await createProject(
-            {
-              topic: topic ?? '',
-              url: o.url,
-              sourceFiles: (o.source ?? []).map((f) => path.resolve(f)),
-              duration,
-              age: one('age', o.age, AGE_IDS),
-              ...(o.audience && { audience: o.audience }),
-              ...(o.take && { take: o.take }),
-              ...(o.tone && { tone: o.tone }),
-              complexity: one('complexity', o.complexity, ['simple', 'medium', 'deep']),
-            },
-            {
-              format,
-              style: one('style', o.style, ['classic', 'notebook', 'pastel', 'bold']),
-              voice: {
-                provider: one('provider', o.provider, ['auto', 'elevenlabs', 'kokoro', 'silent']),
-                narrator: o.voice,
-              },
-            },
-            report,
-          );
+      const source = Boolean(o.url || o.source?.length),
+        input = {
+          topic: topic ?? '',
+          url: o.url,
+          sourceFiles: (o.source ?? []).map((f) => path.resolve(f)),
+          duration,
+          age: one('age', o.age, AGE_IDS),
+          ...(o.audience && { audience: o.audience }),
+          ...(o.take && { take: o.take }),
+          ...(o.tone && { tone: o.tone }),
+          complexity: one('complexity', o.complexity, ['simple', 'medium', 'deep']),
+        },
+        settings = {
+          format,
+          style: one('style', o.style, ['classic', 'notebook', 'pastel', 'bold']),
+          voice: {
+            provider: one('provider', o.provider, ['auto', 'elevenlabs', 'kokoro', 'silent']),
+            narrator: o.voice,
+          },
+        };
+      let p: Project;
+      if (o.sample) p = sampleProject();
+      else if (brain() === 'offline') p = await createProject(input, settings, report);
+      else {
+        const old = o.pick && !topic && !source ? lastPitch() : null;
+        // Without a topic: suggest some, and stop.
+        if (!old && !topic && !source) return showIdeas();
+        const pitch = old ?? (await makePitch(input, settings, report));
+        if (!old) showPitch(pitch);
+        const choice = await choose(pitch);
+        if (!choice) return;
+        p = await createFromPitch(choice, report);
+      }
       say(`\n${c.bold(p.script.title)}  ${c.dim(p.id)}`);
       say(`Hook: ${p.script.hooks[p.script.chosenHook]?.text ?? ''}`);
       scenesTable(p);
@@ -246,27 +324,28 @@ async function main() {
       return;
     }
     case 'ideas': {
-      const { ideas } = await findIdeas(
-        {
-          niche: o.niche ?? words,
-          country: o.country?.toUpperCase(),
-          age: one('age', o.age, AGE_IDS),
-          format: one('format', o.format, ['short', 'long']),
-        },
-        report,
-      );
-      for (const [i, x] of ideas.entries()) {
-        say(`\n${i + 1}. ${c.bold(x.topic)}  ${c.dim(x.timing)}\n   ${x.angle}\n   ${c.dim(x.why)}`);
-        for (const e of x.evidence) say(`   ${c.dim(e.url)}`);
-      }
-      return say(`\nMake one: ${c.cyan('npm run video -- --topic "..."')}`);
+      return showIdeas();
     }
     case 'style': {
       if (o.file) await learnVoice([path.resolve(o.file)], '', report);
-      const g = readGuide();
+      const g = readGuide(),
+        lacks = missingSettings();
+      say(`\n${c.bold('Your channel')}\n${JSON.stringify(readChannel(), null, 2)}`);
+      if (lacks.length) say(c.yellow(`Not filled in: ${lacks.join(', ')}. Do it on the dashboard, under My style.`));
       return say(
         `\n${g.rules}\n\n${c.bold('Your voice')}\n${g.voice || 'Not learned yet: npm run style -- --file my-writing.docx'}`,
       );
+    }
+    case 'results': {
+      const rows = resultRows(),
+        t = firstTest(rows),
+        n = (v: number | null) => (v === null ? '-' : `${v}%`).padStart(6);
+      say(`\n${c.bold('Clicks  At 30s  Viewed')}`);
+      for (const r of rows)
+        say(
+          `${n(r.ctr)}  ${n(r.at30)}  ${n(r.viewed)}  ${r.title}\n${c.dim(`${' '.repeat(24)}${r.reading || 'No numbers yet.'}`)}`,
+        );
+      return say(`\nFirst test: ${t.made} of 6 videos made.`);
     }
     case 'titles': {
       const y = youtubeDetails(await repackage(project(), report));

@@ -12,6 +12,7 @@
     "ideas": "tsx src/cli/index.ts ideas",
     "style": "tsx src/cli/index.ts style",
     "titles": "tsx src/cli/index.ts titles",
+    "results": "tsx src/cli/index.ts results",
     "edit": "tsx src/cli/index.ts edit",
     "scene": "tsx src/cli/index.ts scene",
     "subtitles": "tsx src/cli/index.ts subtitles",

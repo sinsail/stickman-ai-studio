@@ -1,7 +1,18 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
-import { api, errorText, type Draft, type IdeaList, type Job, type Row, type Status, type View } from './api';
+import {
+  api,
+  errorText,
+  type Draft,
+  type IdeaList,
+  type Job,
+  type Pitch,
+  type Row,
+  type Status,
+  type View,
+} from './api';
 import { Home } from './Home';
+import { Results } from './Results';
 import { Setup } from './Setup';
 import { Studio } from './Studio';
 import { Style } from './Style';
@@ -30,6 +41,7 @@ const App: React.FC = () => {
     [rows, setRows] = useState<Row[]>([]),
     [drafts, setDrafts] = useState<Draft[]>([]),
     [ideas, setIdeas] = useState<IdeaList | null>(null),
+    [pitch, setPitch] = useState<Pitch | null>(null),
     [page, setPage] = useState(() => location.hash.slice(1)),
     [view, setView] = useState<View | null>(null),
     [job, setJob] = useState<Job | null>(null),
@@ -37,7 +49,7 @@ const App: React.FC = () => {
     [hidden, hide] = useState(0),
     [changed, setChanged] = useState<string[]>([]),
     [trashed, setTrashed] = useState<{ name: string; title: string } | null>(null);
-  const project = page === 'setup' || page === 'style' ? '' : page;
+  const project = ['setup', 'style', 'results'].includes(page) ? '' : page;
 
   const fail = useCallback((e: unknown) => setError(errorText(e)), []);
   const open = useCallback((to: string) => {
@@ -59,6 +71,7 @@ const App: React.FC = () => {
     api<Row[]>('/api/projects').then(setRows).catch(fail);
     api<Draft[]>('/api/drafts').then(setDrafts).catch(fail);
     api<IdeaList | null>('/api/ideas').then(setIdeas).catch(fail);
+    api<Pitch | null>('/api/pitch').then(setPitch).catch(fail);
     if (project)
       api<View>(`/api/projects/${project}`)
         .then(setView)
@@ -130,6 +143,9 @@ const App: React.FC = () => {
           <a href="#style" aria-current={page === 'style' ? 'page' : undefined}>
             My style
           </a>
+          <a href="#results" aria-current={page === 'results' ? 'page' : undefined}>
+            Results
+          </a>
           <a href="#setup" aria-current={page === 'setup' ? 'page' : undefined}>
             Setup
           </a>
@@ -159,6 +175,8 @@ const App: React.FC = () => {
           fail={fail}
           onSaved={loadStatus}
         />
+      ) : page === 'results' ? (
+        <Results fail={fail} />
       ) : project ? (
         view?.project.id === project ? (
           <Studio key={project} view={view} status={status} busy={busy} changed={changed} reload={reload} fail={fail} />
@@ -166,7 +184,7 @@ const App: React.FC = () => {
           <p className="page">Loading…</p>
         )
       ) : (
-        <Home {...{ status, busy, fail, open, rows, drafts, ideas, job, stop, reload, trash }} />
+        <Home {...{ status, busy, fail, open, rows, drafts, ideas, pitch, job, stop, reload, trash }} />
       )}
     </>
   );

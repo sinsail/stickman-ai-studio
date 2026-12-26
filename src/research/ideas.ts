@@ -7,10 +7,11 @@ import type { Report } from '../core/progress';
 import { writeJson } from '../core/store';
 import { askJson, brain } from '../scriptwriter/llm';
 import { AGE_IDS, AGES, audienceNote, COUNTRIES, type Country } from '../storytelling/audience';
+import { readChannel } from '../storytelling/channel';
 import { googleTrends, linkWorks, youtubeSearches, type Trend } from './signals';
 
 export const IdeaRequest = z.object({
-  niche: z.string().trim().max(200).default(''),
+  niche: z.string().trim().max(400).default(''),
   country: z.enum(Object.keys(COUNTRIES) as [Country, ...Country[]]).default('US'),
   age: z.enum(AGE_IDS).default('everyone'),
   format: z.enum(['short', 'long']).default('short'),
@@ -53,6 +54,7 @@ Rules
 
 export async function findIdeas(raw: unknown, report: Report): Promise<IdeaList> {
   const q = IdeaRequest.parse(raw);
+  q.niche ||= readChannel().topics;
   if (brain() === 'offline') throw new Error('Finding ideas needs Claude (Claude Code or an API key).');
   report({ stage: 'ideas', message: `Checking what ${COUNTRIES[q.country]} is searching for` });
   const [trends, searches] = await Promise.all([
@@ -60,7 +62,12 @@ export async function findIdeas(raw: unknown, report: Report): Promise<IdeaList>
       report({ stage: 'ideas', level: 'warn', message: 'Google Trends did not answer, so web search is used alone' });
       return [];
     }),
-    q.niche ? youtubeSearches(q.niche, `why ${q.niche}`, `how ${q.niche}`) : Promise.resolve([]),
+    youtubeSearches(
+      ...q.niche
+        .split(',')
+        .slice(0, 3)
+        .flatMap((n) => [n, `why ${n.trim()}`]),
+    ),
   ]);
   report({ stage: 'ideas', message: 'Looking at what is popular on social media' });
   const { ideas } = await askJson(
@@ -76,7 +83,7 @@ export async function findIdeas(raw: unknown, report: Report): Promise<IdeaList>
               `- ${t.search} (${t.traffic} searches, ${t.at})${t.news[0] ? `: ${t.news[0].title} ${t.news[0].url}` : ''}`,
           )
           .join('\n') || '(not available)'
-      }\n\nWHAT PEOPLE TYPE INTO YOUTUBE ABOUT THE SUBJECT\n${searches.map((s) => `- ${s}`).join('\n') || '(not available)'}\n\nSearch the web, then give the 6 best ideas, strongest first${q.niche ? '. Every idea stays on the channel subject, even if nothing in the Google list fits' : ''}. Include at least one evergreen idea.\nJSON shape: {"ideas": [{"topic": "one line, as you would type it into the studio", "angle": "at most 40 words: the surprising way in, and the story that carries it", "hook": "first sentence of the video, at most 16 words", "why": "at most 30 words: what the evidence shows", "timing": "now|rising|evergreen", "evidence": [{"title": "", "url": "a link you were given or opened"}]}]}`,
+      }\n\nWHAT PEOPLE TYPE INTO YOUTUBE ABOUT THE SUBJECT\n${searches.map((s) => `- ${s}`).join('\n') || '(not available)'}\n\nSearch the web, then give the 5 best ideas, strongest first${q.niche ? '. Every idea stays on the channel subject, even if nothing in the Google list fits' : ''}. Include at least one evergreen idea.\nJSON shape: {"ideas": [{"topic": "one line, as you would type it into the studio", "angle": "at most 40 words: the surprising way in, and the story that carries it", "hook": "first sentence of the video, at most 16 words", "why": "at most 30 words: what the evidence shows", "timing": "now|rising|evergreen", "evidence": [{"title": "", "url": "a link you were given or opened"}]}]}`,
     },
     (v) =>
       new Set(v.ideas.map((i) => i.topic.toLowerCase())).size < v.ideas.length ? ['Two ideas are the same.'] : [],
@@ -86,7 +93,7 @@ export async function findIdeas(raw: unknown, report: Report): Promise<IdeaList>
     at: new Date().toISOString(),
     request: q,
     ideas: await Promise.all(
-      ideas.slice(0, 6).map(async (i) => {
+      ideas.slice(0, 5).map(async (i) => {
         const links = i.evidence.filter((e) => /^https?:\/\//.test(e.url)).slice(0, 3),
           ok = await Promise.all(links.map((e) => linkWorks(e.url)));
         return { ...i, evidence: links.filter((_, k) => ok[k]) };

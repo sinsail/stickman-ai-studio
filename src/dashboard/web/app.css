@@ -958,3 +958,99 @@ main.page .box {
     gap: 8px;
   }
 }
+
+/* Pitch, results and channel settings */
+.pitch fieldset {
+  border: 0;
+  padding: 0;
+  margin: 18px 0 8px;
+  display: grid;
+  gap: 8px;
+}
+.pitch legend {
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+.pitch .option {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 12px;
+  padding: 14px;
+  background: var(--paper);
+  border: 2px solid var(--line);
+  border-radius: 10px;
+  font-weight: 400;
+  cursor: pointer;
+}
+.pitch .option.on {
+  border-color: var(--ink);
+}
+.pitch .option input {
+  margin-top: 4px;
+  accent-color: var(--orange);
+}
+.pitch .option span span,
+.pitch .option small {
+  display: block;
+  margin-top: 4px;
+}
+.pitch .option small {
+  color: var(--mute);
+}
+.pitch .option em {
+  margin-left: 8px;
+  font-style: normal;
+  font-size: 0.85em;
+  color: var(--green);
+}
+.pitch .own {
+  margin-top: 6px;
+}
+.channel {
+  display: grid;
+  gap: 12px;
+}
+.short p {
+  margin: 8px 0;
+}
+.results .test {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+}
+.results .wide {
+  overflow-x: auto;
+}
+.results table {
+  width: 100%;
+  min-width: 640px;
+  border-collapse: collapse;
+}
+.results th,
+.results td {
+  padding: 10px 8px;
+  text-align: left;
+  vertical-align: top;
+  border-bottom: 1px solid var(--line);
+}
+.results th {
+  font-size: 13px;
+  vertical-align: bottom;
+}
+.results td small {
+  display: block;
+  color: var(--mute);
+}
+.results td p {
+  margin: 4px 0 0;
+  font-size: 14px;
+}
+.results td input[type='number'] {
+  width: 84px;
+}
+.results td:last-child input {
+  min-width: 150px;
+}

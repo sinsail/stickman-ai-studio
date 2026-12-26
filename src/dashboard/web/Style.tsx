@@ -1,5 +1,50 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { api, type Guide } from './api';
+import { CAST } from '../../core/catalog';
+import { api, type Channel, type Guide } from './api';
+import { Pick } from './parts';
+
+const HOSTS = Object.entries(CAST).map(([k, c]) => [k, `${c.name}: ${c.doc.split('. ')[0]}`] as [string, string]);
+const ChannelForm: React.FC<{ saved: Channel; busy: boolean; save: (c: Channel) => Promise<void> }> = ({
+  saved,
+  busy,
+  save,
+}) => {
+  const [c, setC] = useState(saved);
+  useEffect(() => setC(saved), [saved]);
+  const field = (k: keyof Channel, label: string, hint: string) => (
+    <label>
+      {label}
+      <input value={c[k]} placeholder={hint} onChange={(e) => setC({ ...c, [k]: e.target.value })} />
+    </label>
+  );
+  const changed = JSON.stringify(c) !== JSON.stringify(saved);
+  return (
+    <form
+      className="channel"
+      onSubmit={(e) => {
+        e.preventDefault();
+        void save(c);
+      }}
+    >
+      <div className="row">
+        {field('name', 'Channel name', '')}
+        {field('audience', 'Audience', 'adults 18-35 who like self-improvement')}
+      </div>
+      {field('topics', 'Topics', '')}
+      <div className="row">
+        <Pick label="Host character" value={c.host} options={HOSTS} onChange={(host) => setC({ ...c, host })} />
+        {field('hostName', 'Character name', '')}
+      </div>
+      {field('personality', 'How the character acts', 'curious, a bit clumsy, never gives up')}
+      {field('tone', 'Tone', 'plain, warm, curious')}
+      <div className="acts tight">
+        <button className="go" disabled={busy || !changed}>
+          {changed ? 'Save' : 'Saved'}
+        </button>
+      </div>
+    </form>
+  );
+};
 
 /** One text the creator can edit, with its own Save button. */
 const Editor: React.FC<{
@@ -71,9 +116,13 @@ export const Style: React.FC<{
       <h1>My style</h1>
       <p className="lead">Used for every new script, edit and title.</p>
       <section className="box">
+        <h2>My channel</h2>
+        <ChannelForm saved={guide.channel} busy={busy} save={(channel) => change({ channel }, 'PUT')} />
+      </section>
+      <section className="box">
         <h2>Script rules</h2>
         <Editor
-          label="One rule per line. Add, change or delete any of them."
+          label="Every video follows these. Add, change or delete any of them."
           rows={18}
           saved={guide.rules}
           limit={guide.limit}

@@ -13,13 +13,15 @@ const ago = (at: string) => {
 /** What people are curious about right now, with links that show it. */
 export const Ideas: React.FC<{
   list: IdeaList | null;
+  /** The channel's own topics, used when the box is empty. */
+  topics: string;
   age: Age;
   setAge: (a: string) => void;
   format: 'short' | 'long';
   disabled: boolean;
   fail: (e: unknown) => void;
   use: (topic: string) => void;
-}> = ({ list, age, setAge, format, disabled, fail, use }) => {
+}> = ({ list, topics, age, setAge, format, disabled, fail, use }) => {
   const [niche, setNiche] = useState(list?.request.niche ?? ''),
     [country, setCountry] = useState<string>(list?.request.country ?? 'US'),
     [open, setOpen] = useState(false),
@@ -34,7 +36,7 @@ export const Ideas: React.FC<{
       <summary>Find a trending topic</summary>
       <div className="row">
         <label>
-          Channel subject (optional)
+          Subject (empty: your channel's topics)
           <input
             value={niche}
             onChange={(e) => setNiche(e.target.value)}
@@ -43,7 +45,7 @@ export const Ideas: React.FC<{
               e.preventDefault();
               if (!disabled) void find();
             }}
-            placeholder="space, money, animals"
+            placeholder={topics}
           />
         </label>
         <Pick label="Age group" value={age} options={AGE_OPTIONS} onChange={setAge} />
