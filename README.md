@@ -52,7 +52,7 @@ Then, in the video:
 - **Edit**: say what to change, or switch to one of the other two opening hooks.
 - **Under the player**: play one scene, type new words, move, copy or delete it, or ask for a different version.
 - **Look**: style, subtitles, speed, narrator, your own voice recording, music.
-- **Publish**: thumbnails, title ideas, description with chapters and sources, ready to paste.
+- **Publish**: thumbnails, title ideas, description with chapters, sources and an AI disclosure, ready to paste.
 - **Checks** and **Versions**: quality results, and every earlier version one click away.
 - **Render final video**, watch it, download it, approve it.
 

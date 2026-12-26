@@ -21,16 +21,30 @@ export function chapterList(p: Project): string[] {
   const long = marks.every((m, i) => (marks[i + 1]?.at ?? v.seconds) - m.at >= 10);
   return long ? marks.map((m) => `${stamp(m.at)} ${m.title}`) : [];
 }
+/** Research notes such as "(Site; only the summary could be read)" are for the maker, not the viewer. */
+const cleanTitle = (t: string) => t.replace(/;[^()]*\)/g, ')').trim();
+/** YouTube allows 5000 characters and no angle brackets. Lines that do not fit are left out whole. */
+function fit(text: string) {
+  const clean = text.replace(/[<>]/g, '');
+  return clean.length <= 5000 ? clean : clean.slice(0, clean.lastIndexOf('\n', 5000));
+}
 export function youtubeDetails(p: Project) {
   const chapters = chapterList(p),
     links = (p.research?.sources ?? []).filter((s) => /^https?:/.test(s.url));
-  const description = [
+  const ownVoice = p.scenes.every((s) => p.voices[s.id]?.provider === 'recording');
+  const text = [
     p.script.description,
+    ownVoice ? 'The animation is AI-generated.' : 'Animation and narration are AI-generated.',
     chapters.length && `Chapters\n${chapters.join('\n')}`,
-    links.length && `Sources\n${links.map((s) => `${s.title || new URL(s.url).host}: ${s.url}`).join('\n')}`,
+    links.length &&
+      `Sources\n${links.map((s) => `${cleanTitle(s.title) || new URL(s.url).host}: ${s.url}`).join('\n')}`,
   ]
     .filter(Boolean)
-    .join('\n\n')
-    .slice(0, 5000);
-  return { title: p.script.title.slice(0, 100), altTitles: p.script.altTitles, description, tags: p.script.tags };
+    .join('\n\n');
+  return {
+    title: p.script.title.slice(0, 100),
+    altTitles: p.script.altTitles,
+    description: fit(text),
+    tags: p.script.tags,
+  };
 }

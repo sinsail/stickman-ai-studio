@@ -198,6 +198,24 @@ test('chapters appear only when YouTube would accept them', () => {
   p.script.chapters[1].scene = 's02';
   assert.deepEqual(chapterList(p), []);
 });
+test('the description says it is AI-made, hides notes to the maker and never cuts a link', () => {
+  const p = loadProject(id);
+  p.research!.sources = [
+    { id: 'a', title: 'Vets (AAHA; page could not be opened)', url: 'https://example.com/a' },
+    ...Array.from({ length: 200 }, (_, i) => ({
+      id: `s${i}`,
+      title: `Site ${i}`,
+      url: `https://example.com/${i}/end`,
+    })),
+  ] as never;
+  const { description } = youtubeDetails(p);
+  assert.match(description, /Animation and narration are AI-generated\./);
+  assert.match(description, /^Vets \(AAHA\): https:\/\/example\.com\/a$/m);
+  assert.ok(description.length <= 5000);
+  assert.match(description, /\/end$/);
+  for (const v of Object.values(p.voices)) v.provider = 'recording';
+  assert.match(youtubeDetails(p).description, /The animation is AI-generated\./);
+});
 test('keys are written to .env without disturbing the rest', () => {
   assert.equal(
     updateEnvText('# hi\nSTUDIO_LLM=auto\nPORT=1\n', { STUDIO_LLM: 'offline', ELEVENLABS_API_KEY: 'k' }),
