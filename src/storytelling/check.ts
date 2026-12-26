@@ -59,6 +59,7 @@ export async function finalCheck(
     {
       system: `You are the last reader before a script is produced. You are strict and fair: you did not write it. Go through the checklist, and for every point that fails rewrite the lines of the scenes that cause it.
 - Compare each spoken claim with the numbered facts. A claim that says more than its fact, turns "linked to" into "causes", or has no fact behind it is softened or cut. If a scene keeps a claim that no fact supports, its kind is "general-knowledge", never "verified".
+- Point 7 also fails when a running comparison is used before the narrator has introduced it in words. Someone who only listens must follow it.
 - Change as little as possible. Keep the voice, the jokes and about the same number of words. Do not touch scenes that are fine.
 - Do not report a point as failed because of taste.
 

@@ -53,7 +53,7 @@ Put an "interrupt" (a joke, a wrong turn, a character objecting) roughly every 3
 A request to subscribe is optional: at most once, one sentence, right after a payoff.
 
 ONE THREAD
-Pick one central analogy or running story and develop it from start to finish, instead of a new metaphor per scene.
+Pick one central analogy or running story and develop it from start to finish, instead of a new metaphor per scene. The narrator introduces it in words before using it ("think of your attention as a dog on a lead"): someone who only listens must never wonder where the dog came from.
 
 CHARACTERS
 The narrator speaks most lines (speaker "narrator"). Cast members may cut in with short lines of dialogue, at most 9 words, in their own voice:
