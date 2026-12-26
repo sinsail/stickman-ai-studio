@@ -300,6 +300,8 @@ test('claims without a real source are marked for the owner', () => {
   const list = ownerCheck(p).join('\n');
   assert.equal(list.match(/\[UNVERIFIED\]/g)!.length, 2);
   assert.match(list, /current rules on AI disclosure/);
+  const { description } = youtubeDetails(p);
+  assert.match(description, /Sources\nKillingsworth and Gilbert, 2010: https:\/\/good\.test\/a$/);
 });
 test('an edit cannot keep an old source for new words', async () => {
   await call('POST', `/api/projects/${id}/edit`, { text: 'Make scene 2 stranger' });
@@ -498,6 +500,8 @@ test('chapters appear only when YouTube would accept them', () => {
 });
 test('the description says it is AI-made, hides notes to the maker and never cuts a link', () => {
   const p = loadProject(id);
+  // Without claims to go by, every source is listed.
+  for (const s of p.scenes) s.claims = [];
   p.research!.sources = [
     { id: 'a', title: 'Vets (AAHA; page could not be opened)', url: 'https://example.com/a' },
     ...Array.from({ length: 200 }, (_, i) => ({

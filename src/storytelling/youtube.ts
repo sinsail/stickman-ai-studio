@@ -1,6 +1,7 @@
 /** Ready-to-paste details for the upload page. The studio itself never uploads anything. */
 import type { Project } from '../core/schema';
 import { resolveVideo } from '../animation-engine/resolve';
+import { sourceTable } from './check';
 
 const stamp = (seconds: number) => {
   const h = Math.floor(seconds / 3600),
@@ -28,9 +29,19 @@ function fit(text: string) {
   const clean = text.replace(/[<>]/g, '');
   return clean.length <= 5000 ? clean : clean.slice(0, clean.lastIndexOf('\n', 5000));
 }
+/** Credit what the video uses. Research that was read but left out is not a source of this video. */
+function credits(p: Project) {
+  const all = (p.research?.sources ?? []).filter((s) => /^https?:/.test(s.url)),
+    used = new Map(
+      sourceTable(p)
+        .filter((c) => /^https?:/.test(c.link))
+        .map((c) => [c.link, { title: all.find((s) => s.url === c.link)?.title || c.study, url: c.link }]),
+    );
+  return used.size ? [...used.values()] : all;
+}
 export function youtubeDetails(p: Project) {
   const chapters = chapterList(p),
-    links = (p.research?.sources ?? []).filter((s) => /^https?:/.test(s.url));
+    links = credits(p);
   const ownVoice = p.scenes.every((s) => p.voices[s.id]?.provider === 'recording');
   const text = [
     p.script.description,
