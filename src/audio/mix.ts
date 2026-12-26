@@ -162,7 +162,7 @@ async function mix(p: Project, report: Report): Promise<string> {
       '-i',
       raw,
       '-af',
-      `loudnorm=I=-14:TP=-1.5:LRA=11:measured_I=${m.i}:measured_TP=${m.tp}:measured_LRA=${m.lra}:measured_thresh=${m.thresh}:offset=${m.offset}:linear=true`,
+      `loudnorm=I=-14:TP=-1.5:LRA=11:measured_I=${m.i}:measured_TP=${m.tp}:measured_LRA=${m.lra}:measured_thresh=${m.thresh}:offset=${m.offset}:linear=true,${LIMIT}`,
       '-ar',
       String(SR),
       done,
@@ -172,6 +172,8 @@ async function mix(p: Project, report: Report): Promise<string> {
   moveFile(done, out);
   return out;
 }
+/** Compressing to AAC lifts peaks by about a decibel, so they are held lower here to stay clean in the MP4. */
+const LIMIT = 'alimiter=limit=-2.5dB:level=disabled:attack=5:release=60';
 export async function loudness(file: string) {
   const { execFile } = await import('node:child_process');
   const err = await new Promise<string>((res, rej) =>
