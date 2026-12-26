@@ -34,24 +34,29 @@ jobs:
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22 }
-      - run: choco install ffmpeg -y --no-progress
-      - name: The start file opens the studio
+      - name: The one line in the README installs everything and opens the studio
         shell: pwsh
-        env: { STUDIO_NO_PROMPT: 1 }
+        env: { STUDIO_NO_PROMPT: 1, PORT: 4321 }
         run: |
-          Start-Process -FilePath cmd.exe -ArgumentList '/c', '""Start Studio (Windows).bat" > start.log 2>&1"' -WindowStyle Hidden
-          foreach ($i in 1..180) {
+          $line = Select-String -Path README.md -Pattern '^winget install' | Select-Object -First 1 -ExpandProperty Line
+          # The commit being tested, where the line expects an installed copy.
+          git clone -q . "$env:USERPROFILE\stickman-ai-studio"
+          git -C "$env:USERPROFILE\stickman-ai-studio" remote set-url origin https://github.com/${{ github.repository }}.git
+          Set-Content -Path "$env:RUNNER_TEMP\one-line.cmd" -Value "@echo off`r`n$line"
+          Start-Process -FilePath cmd.exe -ArgumentList '/c', "`"$env:RUNNER_TEMP\one-line.cmd`" > start.log 2>&1" -WindowStyle Hidden
+          foreach ($i in 1..500) {
             try { $s = Invoke-RestMethod http://localhost:4321/api/status; break } catch { Start-Sleep 2 }
           }
-          Get-Content start.log
+          Get-Content start.log | Select-String -NotMatch '%' | Select-Object -Last 70
           if (-not $s) { throw 'The studio did not start.' }
           $s.checks | Format-Table name, state, detail
-      - name: Claude Code is found
-        run: |
-          npm install -g @anthropic-ai/claude-code
-          npx tsx -e "import('./src/scriptwriter/llm.ts').then(m => { console.log(m.brain()); process.exit(m.brain() === 'claude-code' ? 0 : 1) })"
+          if ($s.brain -ne 'claude-code') { throw 'Claude Code was not found.' }
+          if (-not $s.myVoice.installed) { throw 'Voice copying was not installed.' }
+          if ($s.checks | Where-Object state -eq 'missing') { throw 'Something is still missing.' }
+          "USERPATH=$([Environment]::GetEnvironmentVariable('Path','User'))"
+          Add-Content $env:GITHUB_PATH ([Environment]::GetEnvironmentVariable('Path','User') -split ';' | Where-Object { $_ })
+          Add-Content $env:GITHUB_PATH "$env:LOCALAPPDATA\Microsoft\WinGet\Links"
+      - run: npm ci
       - run: npm run setup
       - run: npm run video -- --sample --no-render
       - run: npm run render

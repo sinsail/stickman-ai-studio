@@ -11,4 +11,5 @@ if ! cmp -s package-lock.json node_modules/.installed-lock; then
   npm ci --no-audit --no-fund || exit 1
   cp package-lock.json node_modules/.installed-lock
 fi
+[ "$1" = all ] && { npm run setup -- --all || exit 1; }
 exec npm start
