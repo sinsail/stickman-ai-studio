@@ -301,6 +301,15 @@ test('claims without a real source are marked for the owner', () => {
   assert.equal(list.match(/\[UNVERIFIED\]/g)!.length, 2);
   assert.match(list, /current rules on AI disclosure/);
 });
+test('an edit cannot keep an old source for new words', async () => {
+  await call('POST', `/api/projects/${id}/edit`, { text: 'Make scene 2 stranger' });
+  assert.equal((await finished()).state, 'done');
+  assert.match(heard('edit'), /\nF1 \[/);
+  const v = await call('GET', `/api/projects/${id}`);
+  assert.equal(v.project.scenes[1].claims.length, 1);
+  assert.ok(v.ownerCheck.includes('[UNVERIFIED] Scene 2: Half of all birthdays are invented.'));
+  await call('POST', `/api/projects/${id}/undo`, {});
+});
 test('YouTube numbers are only judged against enough similar videos', async () => {
   const row = (id: string, ctr: number | null, at30: number | null, viewed: number | null, seconds = 480) => ({
     id,

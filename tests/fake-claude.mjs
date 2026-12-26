@@ -11,23 +11,25 @@ const flag = (name) => process.argv[process.argv.indexOf(name) + 1],
   prompt = fs.readFileSync(0, 'utf8'),
   control = process.env.FAKE_CLAUDE_DIR;
 const reply = (value) => console.log(JSON.stringify({ is_error: false, result: JSON.stringify(value) }));
-const kind = /You pitch videos/.test(system)
-  ? 'pitch'
-  : /the last reader/.test(system)
-    ? 'check'
-    : /topic scout/.test(system)
-      ? 'ideas'
-      : /ghostwriter/.test(system)
-        ? 'voice'
-        : /titles, descriptions and tags/.test(system)
-          ? 'packaging'
-          : /research lead/.test(system)
-            ? 'research'
-            : /Direct these scenes/.test(prompt)
-              ? 'scenes'
-              : /Design 3 thumbnails/.test(prompt)
-                ? 'thumbnails'
-                : 'script';
+const kind = /edit supervisor/.test(system)
+  ? 'edit'
+  : /You pitch videos/.test(system)
+    ? 'pitch'
+    : /the last reader/.test(system)
+      ? 'check'
+      : /topic scout/.test(system)
+        ? 'ideas'
+        : /ghostwriter/.test(system)
+          ? 'voice'
+          : /titles, descriptions and tags/.test(system)
+            ? 'packaging'
+            : /research lead/.test(system)
+              ? 'research'
+              : /Direct these scenes/.test(prompt)
+                ? 'scenes'
+                : /Design 3 thumbnails/.test(prompt)
+                  ? 'thumbnails'
+                  : 'script';
 fs.writeFileSync(`${control}/last-${kind}.txt`, `${system}\n=====\n${prompt}`);
 fs.appendFileSync(`${control}/calls.txt`, `${kind}\n`);
 if (fs.existsSync(`${control}/hang-${kind}`)) await new Promise((r) => setTimeout(r, 60_000));
@@ -35,6 +37,19 @@ if (fs.existsSync(`${control}/fail-${kind}`)) {
   console.log(JSON.stringify({ is_error: true, result: 'usage limit reached' }));
   process.exit(1);
 }
+if (kind === 'edit')
+  reply({
+    summary: 'Scene 2 is reworded.',
+    ops: [
+      {
+        op: 'rewrite',
+        id: 's02',
+        lines: [{ speaker: 'narrator', text: 'Robots invent about half of all birthdays.' }],
+        claims: [{ text: 'Half of all birthdays are invented.', kind: 'general-knowledge' }],
+        direction: 'A robot throws darts.',
+      },
+    ],
+  });
 if (kind === 'pitch')
   reply({
     angles: ['myth', 'why', 'mystery'].map((approach) => ({
