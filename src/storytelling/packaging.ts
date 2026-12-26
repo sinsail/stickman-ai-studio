@@ -67,7 +67,7 @@ export async function writePackaging(
 
 - Title: one clear idea, 40 to 60 characters, the most important words first, in words this age group uses. Curiosity comes from a specific true detail, never from hiding what the video is about. Nothing the video does not deliver.
 - Each title takes a different route: the question people search for, the surprising claim, the consequence for the viewer, the story, the mistake everyone makes.
-- Description: the first line repeats the promise with the main search words, at most 150 characters. Then two or three short sentences on what the viewer finds out. Plain sentences, not a list of keywords. No "in this video", no links, no hashtags, no request to subscribe.
+- Description: the first line repeats the promise with the main search words, at most 150 characters. Then two or three short sentences on what the viewer finds out. Plain sentences, not a list of keywords. No "in this video", no links, no hashtags, no request to subscribe. The studio adds the sources and the line saying the video is AI-made, so leave both out.
 - Tags matter little on YouTube. Use them for the exact topic, real searches and common misspellings: 8 to 15, most specific first. No tags about other channels or unrelated trends.
 - Hashtags: 3, specific first.
 - Search phrases you are given are what people typed. Use one only when the video answers it.

@@ -34,7 +34,8 @@ export function youtubeDetails(p: Project) {
   const ownVoice = p.scenes.every((s) => p.voices[s.id]?.provider === 'recording');
   const text = [
     p.script.description,
-    ownVoice ? 'The animation is AI-generated.' : 'Animation and narration are AI-generated.',
+    !/\b(is|are) AI[- ](made|generated)\b/i.test(p.script.description) &&
+      (ownVoice ? 'The animation is AI-generated.' : 'Animation and narration are AI-generated.'),
     p.script.hashtags.join(' '),
     chapters.length && `Chapters\n${chapters.join('\n')}`,
     links.length &&

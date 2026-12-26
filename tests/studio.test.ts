@@ -324,6 +324,11 @@ test('the description says it is AI-made, hides notes to the maker and never cut
   for (const v of Object.values(p.voices)) v.provider = 'recording';
   assert.match(youtubeDetails(p).description, /The animation is AI-generated\./);
 });
+test('the AI disclosure is never said twice', () => {
+  const p = loadProject(id);
+  p.script.description = 'A robot guesses. The script, voices and visuals are AI-made.';
+  assert.equal(youtubeDetails(p).description.match(/AI-(made|generated)/g)!.length, 1);
+});
 test('keys are written to .env without disturbing the rest', () => {
   assert.equal(
     updateEnvText('# hi\nSTUDIO_LLM=auto\nPORT=1\n', { STUDIO_LLM: 'offline', ELEVENLABS_API_KEY: 'k' }),

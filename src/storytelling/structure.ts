@@ -104,4 +104,4 @@ export function lintScript(s: ScriptDraft, plan: Plan): string[] {
   return out.slice(0, 8);
 }
 export const TONE = (i: ProjectInput) =>
-  `Topic: ${i.topic}\n${i.take ? `The creator's own take (build the video around it, keep their point, add no experiences of your own): ${i.take}\n` : ''}${audienceNote(i)}\nTone: ${i.tone}\nComplexity: ${{ simple: 'simple: one big idea, zero jargon', medium: 'medium: name the key terms and explain each', deep: 'deep: go into how it works, still in plain words' }[i.complexity]}`;
+  `Topic: ${i.topic}\n${i.take ? `The creator's own take (build the video around it, keep their point, and invent nothing about them: no age, job, place, family or event they did not mention): ${i.take}\n` : ''}${audienceNote(i)}\nTone: ${i.tone}\nComplexity: ${{ simple: 'simple: one big idea, zero jargon', medium: 'medium: name the key terms and explain each', deep: 'deep: go into how it works, still in plain words' }[i.complexity]}`;
