@@ -82,7 +82,7 @@ Claude picks the scenes your request is about, and only those are rewritten, re-
 - **A free copy of your voice**: on the **Setup** page, read a short passage aloud and press **Make my voice**. The first time it downloads about 730 MB. Then choose **My own voice** under Narrator, and it reads every script. It runs on your computer with [Chatterbox Turbo](https://huggingface.co/ResembleAI/chatterbox-turbo-ONNX), needs no graphics card, and your recording stays in `my-style/`, which is never committed. Narration takes about twice as long as the finished speech, and the studio listens to every line and speaks it again if words went missing. English only. Copy only your own voice, or one whose owner said yes.
 - **Reading it yourself**: record the whole script (`projects/<id>/script.md`) in one take. It is cut into scenes and every word is timed, so animation and subtitles follow you. English only.
 - **Music**: choose a file under **Look**, or put `assets/music/playful.mp3` (any mood name) for all videos.
-- **Sound effects**: `assets/sounds/pop.mp3` replaces the built-in `pop`. Names are in `src/core/catalog.ts`.
+- **Sound effects** are kept few and soft: only falls, impacts, jokes and scene changes make a sound. The **Sound effects** slider on a video turns them up, down or off. `assets/sounds/thud.mp3` replaces the built-in `thud`. Names are in `src/core/catalog.ts`.
 
 Use only audio you have the rights to.
 

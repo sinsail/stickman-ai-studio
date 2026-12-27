@@ -8,7 +8,7 @@ import { hash, projectDir } from '../core/store';
 import { resolveVideo } from '../animation-engine/resolve';
 import { elevenMusic, elevenSound } from '../voiceover/elevenlabs';
 import { compose } from './music';
-import { decode, ffmpeg, SR, writeWav } from './pcm';
+import { decode, ffmpeg, rmsOf, SR, writeWav } from './pcm';
 import { planSounds } from './plan';
 import { sound } from './synth';
 
@@ -28,6 +28,22 @@ const userFile = (dir: string, name: string) =>
     .find((f) => fs.existsSync(f));
 const cloud = () => process.env.STUDIO_AUDIO === 'elevenlabs' && Boolean(config.elevenlabs.key);
 const loaded = new Map<string, Promise<Float32Array>>();
+/** Takes the sharp edge off the built-in sounds, so they sit behind the voice instead of cutting through it. */
+function soften(x: Float32Array) {
+  const out = Float32Array.from(x),
+    a = 1 - Math.exp((-2 * Math.PI * 3200) / SR);
+  for (let pass = 0; pass < 2; pass++)
+    for (let i = 0, y = 0; i < out.length; i++) {
+      y += a * (out[i] - y);
+      out[i] = y;
+    }
+  return out;
+}
+/** Some effects are several times stronger than others. This brings the strong ones down to the level of the rest. */
+function even(x: Float32Array) {
+  const g = Math.min(1, 0.13 / Math.max(1e-4, rmsOf(x)));
+  return x.map((q) => q * g);
+}
 /** Order: your own file in assets/sounds, then ElevenLabs if enabled, then the built-in synth. */
 function effect(name: string): Promise<Float32Array> {
   if (!loaded.has(name))
@@ -47,8 +63,8 @@ function effect(name: string): Promise<Float32Array> {
           }
           return decode(f);
         }
-        return sound(name);
-      })(),
+        return soften(sound(name));
+      })().then(even),
     );
   return loaded.get(name)!;
 }
@@ -83,7 +99,7 @@ export function mixAudio(p: Project, report: Report): Promise<string> {
 async function mix(p: Project, report: Report): Promise<string> {
   const v = resolveVideo(p),
     key = hash([
-      'mix7',
+      'mix8',
       p.scenes,
       p.settings,
       Object.values(p.voices).map((x) => x.hash),
@@ -116,8 +132,10 @@ async function mix(p: Project, report: Report): Promise<string> {
       for (let q = Math.floor((at + w.s - 0.12) * CR); q < (at + w.e + 0.22) * CR; q++)
         if (q >= 0 && q < duck.length) duck[q] = 1;
     if (p.settings.audio.sfx > 0)
-      for (const c of planSounds(R))
-        put(await effect(c.sound), at + c.t, c.volume * p.settings.audio.sfx * 0.42, (Math.sin(c.t * 7) || 0) * 0.25);
+      for (const c of planSounds(R)) {
+        const under = duck[Math.floor((at + c.t) * CR)] ? 0.7 : 1;
+        put(await effect(c.sound), at + c.t, c.volume * p.settings.audio.sfx * 0.4 * under, Math.sin(c.t * 7) * 0.25);
+      }
   }
   const vol = p.settings.audio.music;
   if (vol > 0) {

@@ -91,7 +91,7 @@ OTHER LISTS
 Backgrounds: ${BACKGROUNDS.join(', ')}. "plain" and "paper" suit diagrams; use places for story beats; "burst" for shock; "mind" for inner thoughts.
 Text styles: ${TEXT_STYLES.join(', ')} (stat = one huge number, stamp = slammed at an angle, strike = crossed out). Text positions: ${TEXT_POSITIONS.join(', ')}
 Transitions out of a scene: ${TRANSITIONS.join(', ')}. Mostly cut and wipe; the rest are for a change of place or time.
-Sounds: ${SFX.join(', ')}. Entrances, impacts, jumps, morphs and transitions already get sounds. Add at most 2 for jokes.
+Sounds: ${SFX.join(', ')}. Falls, impacts, jumps, morphs and transitions already get a soft sound. Too many noises irritate viewers, so most scenes need none from you. Add at most 1, only where a joke or a reveal would fall flat without it.
 Colours: ${COLOR_NAMES.join(', ')}
 
 JSON PER SCENE

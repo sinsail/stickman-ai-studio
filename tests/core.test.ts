@@ -447,3 +447,31 @@ test('a lifelike narrator says neighbouring lines together, and stops at pauses 
   );
   assert.ok(mostSounds('one two three') > 12.5 * 4);
 });
+
+test('sound effects stay sparse: small movements are silent and the rest are spaced out', async () => {
+  const { planSounds } = await import('../src/audio/plan');
+  const move = (t: number, what: string) => ({ t, target: 'sam', do: what }),
+    scene = (events: unknown[], sfx: unknown[] = []) =>
+      ({
+        sfx,
+        events,
+        chars: { sam: { enter: 'pop', appear: 0 } },
+        props: {},
+        texts: [],
+        diagrams: [],
+        transitionOut: 'cut',
+        frames: 300,
+        fps: 30,
+      }) as never;
+  assert.deepEqual(planSounds(scene([move(1, 'type'), move(2, 'say'), move(3, 'move'), move(4, 'surprised')])), []);
+  const many = planSounds(scene([move(1, 'fall'), move(2, 'jump'), move(3, 'clap'), move(6, 'jump')]));
+  assert.deepEqual(
+    many.map((c) => c.sound),
+    ['thud', 'boing'],
+  );
+  const asked = planSounds(scene([move(1, 'fall')], [{ t: 1.5, sound: 'fail', volume: 1 }]));
+  assert.deepEqual(
+    asked.map((c) => c.sound),
+    ['fail'],
+  );
+});
