@@ -3,6 +3,8 @@ import type { Project } from '../../core/schema';
 import type { IdeaList } from '../../research/ideas';
 import type { Pitch as FullPitch } from '../../research/pitch';
 import type { Channel } from '../../storytelling/channel';
+import type { PublicAccount } from '../../publish/accounts';
+import type { Uploaded } from '../../publish';
 import type { ScriptNotes } from '../../storytelling/review';
 import type { firstTest, ResultRow } from '../../storytelling/results';
 
@@ -31,6 +33,8 @@ export interface Status {
   voice: boolean;
   channel: Channel & { missing: string[] };
   folders: { projects: string; renders: string };
+  accounts: PublicAccount[];
+  logins: { id: 'youtube' | 'meta' | 'tiktok'; keys: boolean; redirect: string }[];
 }
 export interface Row {
   id: string;
@@ -75,8 +79,9 @@ export interface View {
   ownerCheck: string[];
   review: ScriptNotes | null;
   ownMusic: boolean;
+  uploads: Uploaded[];
 }
-export type { Channel, IdeaList, ResultRow };
+export type { Channel, IdeaList, PublicAccount, ResultRow };
 export type Pitch = Omit<FullPitch, 'research'> & { sources: { title: string; url: string }[] };
 export interface Results {
   rows: ResultRow[];

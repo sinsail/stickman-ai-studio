@@ -17,12 +17,13 @@ const TABS = {
 type Tab = keyof typeof TABS;
 
 /** The render, watch, download, approve steps, always in sight. */
-const FinishBar: React.FC<{ view: View; busy: boolean; run: PanelProps['run']; fail: PanelProps['fail'] }> = ({
-  view,
-  busy,
-  run,
-  fail,
-}) => {
+const FinishBar: React.FC<{
+  view: View;
+  busy: boolean;
+  auto: number;
+  run: PanelProps['run'];
+  fail: PanelProps['fail'];
+}> = ({ view, busy, auto, run, fail }) => {
   const { final, qc, project } = view,
     approved = project.status === 'approved',
     fresh = Boolean(final?.current);
@@ -64,7 +65,7 @@ const FinishBar: React.FC<{ view: View; busy: boolean; run: PanelProps['run']; f
           <button onClick={() => api('/api/open-folder', {}).catch(fail)}>Approved. Show in folder</button>
         ) : (
           <button className="go" disabled={busy || qc?.ok === false} onClick={() => run('/approve', {})}>
-            I watched it, approve
+            {auto ? 'I watched it, approve and upload' : 'I watched it, approve'}
           </button>
         ))}
     </div>
@@ -216,7 +217,7 @@ export const Studio: React.FC<{
           run={run}
           meta={`${clock(video.seconds)} · ${scenes.length} scenes · ${tall ? 'vertical Short' : 'widescreen'} · ${view.final && !view.final.current ? 'Changed since the last render' : STATUS[p.status]}`}
         />
-        <FinishBar view={view} busy={busy} run={run} fail={fail} />
+        <FinishBar view={view} busy={busy} auto={status.accounts.filter((a) => a.auto).length} run={run} fail={fail} />
       </div>
       <main>
         <div className="stage">

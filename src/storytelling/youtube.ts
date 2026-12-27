@@ -1,4 +1,4 @@
-/** Ready-to-paste details for the upload page. The studio itself never uploads anything. */
+/** The words that go with the video: ready to paste, and used when the studio uploads it. */
 import type { Project } from '../core/schema';
 import { resolveVideo } from '../animation-engine/resolve';
 import { sourceTable } from './check';

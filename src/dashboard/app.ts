@@ -1,4 +1,4 @@
-/** The dashboard's web service. It answers only this computer, runs one job at a time and never uploads a video. */
+/** The dashboard's web service. It answers only this computer, runs one job at a time and uploads only what the owner approved. */
 import fs from 'node:fs';
 import path from 'node:path';
 import express, { type NextFunction, type Request, type Response } from 'express';
@@ -23,6 +23,18 @@ import {
 } from '../core/store';
 import { mixAudio } from '../audio/mix';
 import { checkProject } from '../quality';
+import {
+  disconnect,
+  finishSignIn,
+  hasKeys,
+  isLogin,
+  publicAccounts,
+  redirectUri,
+  setAuto,
+  signInUrl,
+  type Login,
+} from '../publish/accounts';
+import { autoAccounts, checkUpload, uploads, uploadVideo, type UploadOptions } from '../publish';
 import { approve, isCurrent, videoFile, type Quality } from '../render';
 import { findIdeas, IdeaRequest, lastIdeas } from '../research/ideas';
 import { dropPitch, lastPitch, makePitch } from '../research/pitch';
@@ -97,6 +109,7 @@ function view(p: Project) {
     ownerCheck: ownerCheck(p),
     review: scriptNotes(p),
     ownMusic: ownMusic(p.id).length > 0,
+    uploads: uploads(p.id),
   };
 }
 const status = () => ({
@@ -115,6 +128,8 @@ const status = () => ({
   channel: { ...readChannel(), missing: missingSettings() },
   cloudAudio: process.env.STUDIO_AUDIO === 'elevenlabs',
   folders: { projects: config.projects, renders: config.renders },
+  accounts: publicAccounts(),
+  logins: (['youtube', 'meta', 'tiktok'] as const).map((id) => ({ id, keys: hasKeys(id), redirect: redirectUri(id) })),
 });
 
 export function createApp() {
@@ -793,7 +808,76 @@ export function createApp() {
         quality = projectDir(p.id, 'quality.json');
       if (fs.existsSync(quality) && JSON.parse(fs.readFileSync(quality, 'utf8')).ok === false)
         throw new Error('Some checks failed. Fix them and render again before approving.');
-      return { file: approve(p) };
+      const file = approve(p),
+        accounts = autoAccounts(p);
+      // Private on YouTube, a draft on the others. Making it public stays the owner's own step.
+      if (accounts.length) sendVideo(p, { accounts });
+      return { file };
+    }),
+  );
+  const sendVideo = (p: Project, o: UploadOptions) => {
+    checkUpload(p, o);
+    return jobs.start('Uploading the video', p.id, async (report) => ({ message: await uploadVideo(p, o, report) }));
+  };
+  app.post(
+    '/api/projects/:id/upload',
+    wrap((q, r) => {
+      const { accounts, visibility, ai, thumbnail, again } = q.body as UploadOptions;
+      r.json(
+        sendVideo(project(q), {
+          accounts: Array.isArray(accounts) ? accounts.map(String) : [],
+          visibility,
+          ai: ai !== false,
+          thumbnail: [1, 2, 3].find((n) => n === Number(thumbnail)),
+          again: again === true,
+        }),
+      );
+    }),
+  );
+
+  // Accounts. The owner signs in on the platform's own page, which then sends them back here.
+  let news: { ok: boolean; text: string } | null = null;
+  const login = (q: Request): Login => {
+    const name = String(q.params.login);
+    if (!isLogin(name)) throw new Error('The studio does not know that platform.');
+    return name;
+  };
+  app.get(
+    '/api/accounts/:login/start',
+    wrap((q, r) => r.redirect(signInUrl(login(q)))),
+  );
+  app.get(
+    '/api/accounts/:login/done',
+    wrap(async (q, r) => {
+      const { state, code, error } = Object.fromEntries(Object.entries(q.query).map(([k, v]) => [k, String(v)]));
+      try {
+        news = { ok: true, text: `Connected: ${(await finishSignIn(login(q), { state, code, error })).join(', ')}.` };
+      } catch (e) {
+        news = { ok: false, text: (e as Error).message };
+      }
+      // A fresh address, so the code that came with the visit does not stay in the browser's history.
+      r.redirect('/#setup');
+    }),
+  );
+  app.get(
+    '/api/accounts/news',
+    wrap((_q, r) => {
+      r.json(news);
+      news = null;
+    }),
+  );
+  app.put(
+    '/api/accounts/:account',
+    change((q) => {
+      setAuto(String(q.params.account), q.body.auto === true);
+      return status();
+    }),
+  );
+  app.delete(
+    '/api/accounts/:account',
+    change(async (q) => {
+      await disconnect(String(q.params.account));
+      return status();
     }),
   );
 

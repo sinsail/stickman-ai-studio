@@ -1,6 +1,6 @@
 # Stickman AI Studio
 
-Type a topic and get a finished stickman explainer video: script, voice, animation, music, subtitles and thumbnails. It runs on your own computer, and nothing is ever published for you.
+Type a topic and get a finished stickman explainer video: script, voice, animation, music, subtitles and thumbnails. It runs on your own computer, and nothing goes online until you approve it.
 
 ![A video thumbnail made by the studio](docs/example.jpg)
 
@@ -68,7 +68,7 @@ Other useful commands, in the same folder:
 1. Type a topic and press **Make the video**.
 2. Pick one of three angles and five titles.
 3. Watch the preview. To change something, say it in plain English: "make the opening funnier".
-4. Press **Render final video**, watch it, then upload it yourself.
+4. Press **Render final video**, watch it, and approve it. Upload it yourself, or [connect your channels](docs/UPLOADING.md) and let the studio send it.
 
 ## What it can do
 
@@ -85,6 +85,7 @@ You need a Claude account that includes Claude Code, or a Claude API key. Eleven
 ## More
 
 - [Full guide](docs/GUIDE.md): every feature, every command, keys and how it works
+- [Uploading](docs/UPLOADING.md): connect YouTube, Facebook, Instagram and TikTok
 - [Before you publish](PUBLISHING.md): AI disclosure, voice permission and YouTube's rules
 
 Made with [Remotion](https://remotion.dev/license) (free for individuals and small companies), [Chatterbox](https://github.com/resemble-ai/chatterbox) and Kokoro voices.

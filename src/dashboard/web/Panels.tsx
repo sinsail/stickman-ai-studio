@@ -2,6 +2,7 @@
 import React, { useState } from 'react';
 import type { Status, View } from './api';
 import { CopyButton, LOOKS, Pick, Slider, VoicePicker } from './parts';
+import { Upload } from './Upload';
 
 export interface PanelProps {
   view: View;
@@ -265,6 +266,7 @@ export const PublishPanel: React.FC<PanelProps> = ({ view, status, busy, run }) 
           ))}
         </>
       )}
+      <Upload view={view} status={status} busy={busy} run={run} />
       <h3>Files</h3>
       <p>
         <a href={`${file}/script.md`} target="_blank" rel="noreferrer">
@@ -285,7 +287,7 @@ export const PublishPanel: React.FC<PanelProps> = ({ view, status, busy, run }) 
           </>
         )}
       </p>
-      <h3>When you upload</h3>
+      <h3>When you upload it yourself</h3>
       <ul className="dots">
         <li>
           {y.forKids
@@ -296,7 +298,6 @@ export const PublishPanel: React.FC<PanelProps> = ({ view, status, busy, run }) 
           Check YouTube's current rules on AI disclosure and answer that question truthfully. The description already
           says the video is AI-made.
         </li>
-        <li>Nothing is ever published for you. Watch it, approve it, then upload the MP4 yourself.</li>
       </ul>
     </>
   );

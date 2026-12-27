@@ -3,7 +3,19 @@ import fs from 'node:fs';
 import { p, config } from '../core/config';
 import { moveFile } from '../core/platform';
 
-const EDITABLE = ['ANTHROPIC_API_KEY', 'ELEVENLABS_API_KEY', 'STUDIO_LLM', 'STUDIO_AUDIO'] as const;
+const EDITABLE = [
+  'ANTHROPIC_API_KEY',
+  'ELEVENLABS_API_KEY',
+  'STUDIO_LLM',
+  'STUDIO_AUDIO',
+  'YOUTUBE_CLIENT_ID',
+  'YOUTUBE_CLIENT_SECRET',
+  'TIKTOK_CLIENT_KEY',
+  'TIKTOK_CLIENT_SECRET',
+  'META_APP_ID',
+  'META_APP_SECRET',
+  'META_LOGIN_CONFIG_ID',
+] as const;
 export type EnvName = (typeof EDITABLE)[number];
 
 export function updateEnvText(text: string, values: Partial<Record<EnvName, string>>): string {

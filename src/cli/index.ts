@@ -17,6 +17,9 @@ import {
   undo,
 } from '../core/store';
 import { resolveVideo } from '../animation-engine/resolve';
+import { uploadVideo } from '../publish';
+import { publicAccounts } from '../publish/accounts';
+import type { Visibility } from '../publish/platforms';
 import { approve, renderScene } from '../render';
 import { findIdeas } from '../research/ideas';
 import { lastPitch, makePitch, type Pitch } from '../research/pitch';
@@ -59,6 +62,9 @@ const { values: o, positionals } = parseArgs({
     audience: { type: 'string' },
     take: { type: 'string' },
     niche: { type: 'string' },
+    to: { type: 'string' },
+    see: { type: 'string' },
+    again: { type: 'boolean' },
     country: { type: 'string' },
     pick: { type: 'string' },
     title: { type: 'string' },
@@ -219,6 +225,7 @@ const HELP = `${c.bold('Stickman AI Studio')}
   npm run scene -- --id 4                      preview one scene
   npm run scene -- --id 4 --regenerate [-i "use a kitchen metaphor"]
   npm run preview | render | subtitles | thumbnail [-- --new] | qc | approve
+  npm run upload -- --to youtube [--see private|unlisted|public]      send an approved video to a connected account
   npm run voice -- --file me.wav [--id 4]      use your own recording (--clear to go back)
   npm run voice -- --copy me.wav               copy your voice from 15 seconds of speech, then use --voice my-voice
   npm run undo | redo | history | restore -- 3
@@ -433,7 +440,24 @@ async function main() {
       return;
     }
     case 'approve':
-      return say(`Approved. Your video: ${rel(approve(project()))}\nNothing was uploaded; publishing is up to you.`);
+      return say(`Approved. Your video: ${rel(approve(project()))}\nTo upload it: npm run upload`);
+    case 'upload': {
+      const all = publicAccounts(),
+        to = (o.to ?? '').toLowerCase();
+      if (!all.length) throw new Error('No accounts are connected. Start the studio (npm start) and open Setup.');
+      const accounts = all.filter((a) => to && (a.platform === to || a.name.toLowerCase() === to));
+      if (!accounts.length)
+        return say(
+          `Your accounts:\n${all.map((a) => `  ${a.platform}: ${a.name}`).join('\n')}\n\nChoose one by platform or name: npm run upload -- --to youtube [--see private|unlisted|public]`,
+        );
+      return say(
+        await uploadVideo(
+          project(),
+          { accounts: accounts.map((a) => a.id), visibility: (o.see ?? 'private') as Visibility, again: o.again },
+          report,
+        ),
+      );
+    }
     case 'voice': {
       if (o.copy) {
         if (!fs.existsSync(o.copy)) throw new Error('Give a recording: npm run voice -- --copy me.wav');

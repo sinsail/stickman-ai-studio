@@ -1065,3 +1065,16 @@ main.page .box {
 .results td:last-child input {
   min-width: 150px;
 }
+
+.note code {
+  overflow-wrap: anywhere;
+}
+.uploads {
+  display: grid;
+  gap: 10px;
+  margin: 12px 0;
+}
+form .button + label,
+form button + label {
+  margin-top: 14px;
+}

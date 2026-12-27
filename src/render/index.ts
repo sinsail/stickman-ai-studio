@@ -135,7 +135,7 @@ export function isCurrent(p: Project, q: Quality) {
   const k = videoFile(p, q).replace('.mp4', '.key');
   return fs.existsSync(videoFile(p, q)) && fs.existsSync(k) && fs.readFileSync(k, 'utf8') === contentKey(p);
 }
-/** The only way a video leaves the project folder: a person approves it. Nothing is uploaded anywhere. */
+/** The only way a video leaves the project folder: a person approves it. Only approved videos can be uploaded. */
 export function approve(p: Project): string {
   if (!fs.existsSync(videoFile(p, 'final'))) throw new Error('Render the final video first: npm run render');
   if (!isCurrent(p, 'final'))

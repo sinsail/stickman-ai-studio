@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { api, errorText, type Status } from './api';
+import { Accounts } from './Accounts';
 import { MyVoice } from './MyVoice';
 
 const KeyBox: React.FC<{
@@ -170,6 +171,7 @@ export const Setup: React.FC<{
           Also make music and sound effects with ElevenLabs (uses more credits)
         </label>
       )}
+      <Accounts status={status} busy={busy} onStatus={onStatus} fail={fail} />
       <p className="note">Keys are saved in the .env file on this computer and are never shown again.</p>
     </main>
   );

@@ -23,6 +23,7 @@
     "review": "tsx src/cli/index.ts review",
     "qc": "tsx src/cli/index.ts qc",
     "approve": "tsx src/cli/index.ts approve",
+    "upload": "tsx src/cli/index.ts upload",
     "undo": "tsx src/cli/index.ts undo",
     "redo": "tsx src/cli/index.ts redo",
     "history": "tsx src/cli/index.ts history",
