@@ -22,7 +22,7 @@ import { findIdeas } from '../research/ideas';
 import { lastPitch, makePitch, type Pitch } from '../research/pitch';
 import { brain } from '../scriptwriter/llm';
 import { closeBrowser } from '../render/engine';
-import { checks, installClone, installModels } from '../setup';
+import { checks, installActor, installClone, installModels } from '../setup';
 import { AGE_IDS } from '../storytelling/audience';
 import { missingSettings, readChannel } from '../storytelling/channel';
 import { APPROACHES } from '../storytelling/formats';
@@ -79,6 +79,7 @@ const { values: o, positionals } = parseArgs({
     clear: { type: 'boolean' },
     copy: { type: 'string' },
     all: { type: 'boolean' },
+    lifelike: { type: 'boolean' },
     help: { type: 'boolean', short: 'h' },
     'no-listen': { type: 'boolean' },
   },
@@ -217,7 +218,7 @@ const HELP = `${c.bold('Stickman AI Studio')}
   npm run resume                               carry on with a video that stopped halfway
   npm run projects                             list projects (add --project <id> to any command)
   npm run dashboard                            the same studio in your browser
-  npm run setup | doctor                       install the free voices (--all: voice copying too) | what is missing`;
+  npm run setup | doctor                       install the free voices (--all: voice copying too, --lifelike: Aiden and Ryan) | what is missing`;
 
 const showPitch = (p: Pitch) => {
   say(`\n${c.bold(p.input.topic.split('\n')[0])}`);
@@ -470,6 +471,7 @@ async function main() {
     case 'setup':
       await installModels(report);
       if (o.all) await installClone(report);
+      if (o.lifelike) await installActor(report);
       return doctor();
     case 'doctor':
       return doctor();

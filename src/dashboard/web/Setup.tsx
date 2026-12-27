@@ -112,6 +112,22 @@ export const Setup: React.FC<{
           <button onClick={() => api<Status>('/api/status').then(onStatus).catch(fail)}>Check again</button>
         </div>
       </section>
+      <section className="box">
+        <h2>Lifelike narrator (free)</h2>
+        <p className="note">
+          Aiden and Ryan sound more like a person talking, but they are slow. The download is about 6 GB, and your
+          computer needs 16 GB of memory to run them comfortably.
+        </p>
+        {status.lifelike.installed ? (
+          <p className="good">Installed. Choose Aiden or Ryan under Narrator.</p>
+        ) : (
+          <div className="acts tight">
+            <button disabled={busy} onClick={() => api('/api/setup/lifelike', {}).catch(fail)}>
+              Install the lifelike narrator
+            </button>
+          </div>
+        )}
+      </section>
       <MyVoice status={status} busy={busy} onStatus={onStatus} fail={fail} />
       <div className="pair">
         <KeyBox

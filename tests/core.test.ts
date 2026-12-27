@@ -421,3 +421,29 @@ test('a new recording of your voice makes only your narration out of date', asyn
   await saveMyVoice(wav);
   assert.notEqual(takeHash(p, s, 'kokoro'), first);
 });
+
+test('a lifelike narrator says neighbouring lines together, and stops at pauses and other speakers', async () => {
+  const { passages } = await import('../src/voiceover/index'),
+    { direction, groups, mostSounds } = await import('../src/voiceover/actor');
+  const line = (speaker: string, text: string, pause = 0) => ({ speaker, text, pause, emotion: 'neutral' as const }),
+    scene = {
+      lines: [
+        line('narrator', 'One.'),
+        line('narrator', 'Two.', 0.6),
+        line('narrator', 'Three.'),
+        line('sam', 'Four.'),
+        line('narrator', 'Five.'),
+        line('narrator', 'Six.'),
+      ],
+    } as never,
+    by = (narrator: string) => ({ settings: { voice: { narrator } } }) as never;
+  assert.deepEqual(passages(by('Aiden'), scene), [[0, 1], [2], [3], [4, 5]]);
+  assert.equal(passages(by('michael'), scene).length, 6);
+  assert.match(direction(['curious', 'curious', 'playful']), /curious.*, then amused/);
+  assert.equal(direction(['warm', 'warm']).includes('then'), false);
+  assert.deepEqual(
+    groups([{ text: 'aaa' }, { text: 'a' }, { text: 'aa' }], 2).map((g) => g.map((x) => x.text.length)),
+    [[1, 2], [3]],
+  );
+  assert.ok(mostSounds('one two three') > 12.5 * 4);
+});

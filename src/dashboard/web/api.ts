@@ -18,6 +18,8 @@ export interface Status {
   kokoro: boolean;
   align: boolean;
   voices: string[];
+  /** Slow, large voices that sound more like a person. */
+  lifelike: { installed: boolean; voices: string[] };
   /** The free copy of the creator's own voice. */
   myVoice: { ready: boolean; installed: boolean };
   sample: boolean;

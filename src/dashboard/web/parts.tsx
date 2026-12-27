@@ -115,11 +115,13 @@ export const VoicePicker: React.FC<{
         ? status.voices.map((v) => [v, title(v)])
         : [],
     sample =
-      value === 'my-voice'
-        ? '/api/voices/my-voice/sample'
+      value === 'my-voice' || status.lifelike.voices.includes(value)
+        ? `/api/voices/${value}/sample`
         : status.elevenlabs
           ? cloud.find((v) => v.id === value)?.preview
           : value && `/api/voices/${value}/sample`;
+  if (status.lifelike.installed)
+    options.unshift(...status.lifelike.voices.map((v): [string, string] => [v, `${title(v)} (lifelike, slow)`]));
   if (status.myVoice.ready) options.unshift(['my-voice', 'My own voice']);
   if (value && !options.some(([k]) => k === value)) options.push([value, value]);
   const play = () => {

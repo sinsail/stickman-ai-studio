@@ -1,15 +1,17 @@
 /** First-run setup: what is installed, what is missing, and installing the parts the studio can install itself. */
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { Readable, Transform } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { config } from '../core/config';
 import { Cancelled, checkCancelled, jobContext } from '../core/job';
-import { findCommand, moveFile, unpack } from '../core/platform';
+import { findCommand, moveFile, stopTree, unpack } from '../core/platform';
 import type { Report } from '../core/progress';
 import { findBrowser } from '../render/browser';
 import { ask, brain } from '../scriptwriter/llm';
+import { ACTOR, actorMark, actorPath, actorPython, actorRequirements, hasActor } from '../voiceover/actor';
 import { checkElevenKey } from '../voiceover/elevenlabs';
 import { CLONE, clonePath, hasClone } from '../voiceover/clone';
 import { hasModel, MODELS } from '../voiceover/local';
@@ -160,6 +162,116 @@ export async function installClone(report: Report) {
     });
   }
   report({ stage: 'setup', level: 'done', message: `${CLONE.what} installed` });
+}
+
+/** uv fetches Python and the exact packages into the models folder, so nothing is installed on the computer itself. */
+const UV = {
+  version: '0.14.0',
+  builds: {
+    'win32-x64': ['x86_64-pc-windows-msvc.zip', '4599e5fcab7f4eb1c1524c2ead0a95f825971b5d32015cdc22477193b4b7e27f'],
+    'darwin-arm64': ['aarch64-apple-darwin.tar.gz', '9f29a3f22aff771cb5695eb5e3f77e359177e6d09ea0278b0aa3928ec6b63fb1'],
+    'linux-x64': [
+      'x86_64-unknown-linux-gnu.tar.gz',
+      '5ef099434875a9c9178db4c6d058b829f9b0619aaf9258ee38dec848acc216b9',
+    ],
+    'linux-arm64': [
+      'aarch64-unknown-linux-gnu.tar.gz',
+      '8c02faed8eca1fba99194a9ee56c4795ff78d894bb28559cc2898257d7a88fef',
+    ],
+  } as Record<string, [string, string] | undefined>,
+};
+async function installUv(): Promise<string> {
+  const build = UV.builds[`${process.platform}-${process.arch}`],
+    dir = actorPath('uv'),
+    exe = path.join(dir, process.platform === 'win32' ? 'uv.exe' : 'uv');
+  if (!build) throw new Error('The lifelike voices do not run on this type of computer. The other free voices do.');
+  if (fs.existsSync(exe)) return exe;
+  fs.mkdirSync(dir, { recursive: true });
+  const [name, sum] = build,
+    archive = path.join(dir, name);
+  await download(`https://github.com/astral-sh/uv/releases/download/${UV.version}/uv-${name}`, archive, () => {});
+  try {
+    if (createHash('sha256').update(fs.readFileSync(archive)).digest('hex') !== sum)
+      throw new Error('A download was damaged. Try again.');
+    // Windows puts the program at the top of its archive, the others put it in a folder.
+    const args = ['-xf', name, ...(name.endsWith('.zip') ? [] : ['--strip-components=1'])],
+      // Git for Windows brings a tar that cannot read zip files, so use the one that belongs to Windows.
+      tar =
+        process.platform === 'win32'
+          ? path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe')
+          : 'tar';
+    await runTool(tar, args, dir);
+  } finally {
+    fs.rmSync(archive, { force: true });
+  }
+  return exe;
+}
+function runTool(file: string, args: string[], cwd: string, env: NodeJS.ProcessEnv = {}): Promise<void> {
+  const { signal } = jobContext();
+  checkCancelled();
+  return new Promise((done, fail) => {
+    const c = spawn(file, args, { cwd, windowsHide: true, env: { ...process.env, ...env } }),
+      halt = () => stopTree(c);
+    let said = '';
+    signal?.addEventListener('abort', halt, { once: true });
+    c.stdout.resume();
+    c.stderr.on('data', (d) => (said = (said + d).slice(-1500)));
+    c.on('error', fail);
+    c.on('close', (code) => {
+      signal?.removeEventListener('abort', halt);
+      if (signal?.aborted) fail(new Cancelled());
+      else if (code) fail(new Error(`Installing the lifelike voices failed: ${said.trim() || `error ${code}`}`));
+      else done();
+    });
+  });
+}
+/** Download the lifelike narrators. Safe to run again: whatever was finished is kept. */
+export async function installActor(report: Report) {
+  if (hasActor()) return report({ stage: 'setup', level: 'done', message: 'Lifelike voices already installed' });
+  fs.mkdirSync(actorPath('model', 'speech_tokenizer'), { recursive: true });
+  const free = fs.statfsSync(actorPath()),
+    space = (free.bavail * free.bsize) / 1e9;
+  if (space < 9 && !fs.existsSync(actorPath('model', 'model.safetensors')))
+    throw new Error(
+      `The lifelike voices need about 9 GB of free disk space while installing. You have ${space.toFixed(0)} GB.`,
+    );
+  if (!fs.existsSync(actorMark())) {
+    report({ stage: 'setup', message: 'Installing what the lifelike voices need, this can take several minutes' });
+    const uv = await installUv(),
+      env = {
+        UV_CACHE_DIR: actorPath('cache'),
+        UV_PYTHON_INSTALL_DIR: actorPath('runtime'),
+        UV_NO_CONFIG: '1',
+        VIRTUAL_ENV: undefined,
+      };
+    await runTool(
+      uv,
+      ['venv', '--clear', '--managed-python', '--python', '3.12', actorPath('python')],
+      actorPath(),
+      env,
+    );
+    await runTool(
+      uv,
+      ['pip', 'install', '--no-deps', '--python', actorPython(), '--torch-backend', 'cpu', '-r', actorRequirements],
+      actorPath(),
+      env,
+    );
+    fs.rmSync(actorPath('cache'), { recursive: true, force: true });
+    fs.writeFileSync(actorMark(), `${UV.version}\n`);
+  }
+  const message = `Downloading the lifelike voices (${ACTOR.size})`,
+    big: Record<string, [number, number]> = {
+      'speech_tokenizer/model.safetensors': [0, 0.15],
+      'model.safetensors': [0.15, 0.85],
+    };
+  for (const f of ACTOR.files) {
+    if (fs.existsSync(actorPath('model', f))) continue;
+    checkCancelled();
+    await download(`${ACTOR.url}/${f}`, actorPath('model', f), (k) => {
+      if (big[f]) report({ stage: 'setup', message, percent: big[f][0] + k * big[f][1] });
+    });
+  }
+  report({ stage: 'setup', level: 'done', message: 'Lifelike voices installed' });
 }
 
 /** Ask Claude for one word, so "connected" means it really answered. */

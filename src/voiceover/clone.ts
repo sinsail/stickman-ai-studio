@@ -188,10 +188,11 @@ export async function cloneSpeech(text: string, speed: number): Promise<Float32A
     all.set(x, o);
     o += x.length;
   }
-  return Math.abs(speed - 1) < 0.02 ? resample(all, RATE, SR) : stretch(all, speed);
+  return stretch(all, speed);
 }
-/** Faster or slower without changing how high the voice sounds. */
-async function stretch(pcm: Float32Array, speed: number) {
+/** 24 kHz speech at the studio's rate, faster or slower without changing how high the voice sounds. */
+export async function stretch(pcm: Float32Array, speed: number) {
+  if (Math.abs(speed - 1) < 0.02) return resample(pcm, RATE, SR);
   const base = path.join(config.cache, 'voices', `speed-${process.pid}-${nextId++}`),
     from = `${base}-a.wav`,
     to = `${base}-b.wav`;

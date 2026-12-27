@@ -27,7 +27,7 @@ import { approve, isCurrent, videoFile, type Quality } from '../render';
 import { findIdeas, IdeaRequest, lastIdeas } from '../research/ideas';
 import { dropPitch, lastPitch, makePitch } from '../research/pitch';
 import { brain, resetBrain } from '../scriptwriter/llm';
-import { checks, installClone, installModels, testVoice, testWriting } from '../setup';
+import { checks, installActor, installClone, installModels, testVoice, testWriting } from '../setup';
 import { saveEnv, type EnvName } from '../setup/env';
 import { missingSettings, readChannel, saveChannel } from '../storytelling/channel';
 import { ownerCheck } from '../storytelling/check';
@@ -50,6 +50,7 @@ import {
 import { editProject, regenerateScene, useHook } from '../video-editor';
 import { copyScene, deleteScene, editLines, moveScene, type LineEdit } from '../video-editor/manual';
 import { ensureVoices, importRecording, narratorChoices, voiceSample } from '../voiceover';
+import { hasActor } from '../voiceover/actor';
 import { hasClone, hasMyVoice, MY_VOICE, removeMyVoice, saveMyVoice } from '../voiceover/clone';
 import { elevenVoices } from '../voiceover/elevenlabs';
 import { hasModel } from '../voiceover/local';
@@ -102,6 +103,7 @@ const status = () => ({
   kokoro: hasModel('kokoro'),
   align: hasModel('align'),
   voices: narratorChoices().kokoro,
+  lifelike: { installed: hasActor(), voices: narratorChoices().actors },
   myVoice: { ready: hasMyVoice() && hasClone(), installed: hasClone() },
   sample: fs.existsSync(root('templates/sample.json')),
   checks: checks(),
@@ -176,6 +178,18 @@ export function createApp() {
         jobs.start('Installing voices', undefined, async (report) => {
           await installModels(report);
           return { message: 'Voices are installed.' };
+        }),
+      ),
+    ),
+  );
+  app.post(
+    '/api/setup/lifelike',
+    wrap((_q, r) =>
+      r.json(
+        jobs.start('Installing the lifelike voices', undefined, async (report) => {
+          await installModels(report);
+          await installActor(report);
+          return { message: 'The lifelike voices are installed. Choose Aiden or Ryan under Narrator.' };
         }),
       ),
     ),

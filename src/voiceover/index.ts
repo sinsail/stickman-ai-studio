@@ -10,7 +10,8 @@ import { hash, projectDir } from '../core/store';
 import { bounds, decode, resample, rmsOf, SR, writeWav } from '../audio/pcm';
 import { estimateWords, tokenize } from '../animation-engine/cues';
 import { alignWords, scriptWords } from './align';
-import { cloneSpeech, MY_VOICE, myVoiceId } from './clone';
+import { ACTORS, actorSpeech, direction, forgetPassage, isActor, type Passage, rehearse } from './actor';
+import { cloneSpeech, MY_VOICE, myVoiceId, stretch } from './clone';
 import { elevenSpeech } from './elevenlabs';
 import { hasModel, hear, kokoro } from './local';
 
@@ -59,7 +60,11 @@ const NARRATORS: Record<string, number> = {
   george: 9,
   lewis: 10,
 };
-export const narratorChoices = () => ({ kokoro: Object.keys(NARRATORS), elevenlabs: 'any ElevenLabs voice id' });
+export const narratorChoices = () => ({
+  actors: ACTORS,
+  kokoro: Object.keys(NARRATORS),
+  elevenlabs: 'any ElevenLabs voice id',
+});
 
 const spoken = (s: string) =>
   s
@@ -68,7 +73,8 @@ const spoken = (s: string) =>
     .replace(/\s*[—–]\s*/g, ', ')
     .replace(/…/g, '...')
     .trim();
-const narratorId = (name: string) => (name === MY_VOICE ? `${MY_VOICE}:${myVoiceId()}` : name);
+const narratorId = (name: string) =>
+  name === MY_VOICE ? `${MY_VOICE}:${myVoiceId()}` : isActor(name) ? `actor1:${name.toLowerCase()}` : name;
 export const textKey = (s: Scene) => hash(s.lines.map((l) => [l.speaker, l.text]));
 export function takeHash(p: Project, s: Scene, provider: Provider) {
   const v = p.settings.voice;
@@ -84,13 +90,42 @@ export function takeHash(p: Project, s: Scene, provider: Provider) {
   ]);
 }
 
-async function speakLine(
+/**
+ * Which lines are spoken in one go. A lifelike narrator says neighbouring lines as one passage, the way a person would;
+ * starting afresh at every line is a large part of what sounds robotic. It makes its own small pauses, so only a long planned one splits them.
+ */
+export function passages(p: Project, s: Scene): number[][] {
+  const out: number[][] = [];
+  s.lines.forEach((l, i) => {
+    const last = out.at(-1),
+      before = s.lines[i - 1];
+    if (
+      last &&
+      isActor(p.settings.voice.narrator) &&
+      l.speaker === 'narrator' &&
+      before.speaker === 'narrator' &&
+      before.pause < 0.5 &&
+      last.reduce((n, k) => n + s.lines[k].text.length, l.text.length) < 420
+    )
+      last.push(i);
+    else out.push([i]);
+  });
+  return out;
+}
+const passage = (p: Project, s: Scene, lines: number[]): Passage => ({
+  voice: p.settings.voice.narrator.toLowerCase(),
+  text: lines.map((i) => spoken(s.lines[i].text)).join(' '),
+  how: direction(lines.map((i) => s.lines[i].emotion)),
+});
+
+async function speakLines(
   p: Project,
   s: Scene,
-  i: number,
+  lines: number[],
   provider: Provider,
 ): Promise<{ pcm: Float32Array; words: Omit<Word, 'line'>[] | null }> {
-  const l = s.lines[i],
+  const i = lines[0],
+    l = s.lines[i],
     narrator = l.speaker === 'narrator',
     role = narrator ? 'host' : roleOf(s, l.speaker),
     chosen = p.settings.voice.narrator;
@@ -99,6 +134,11 @@ async function speakLine(
   let pcm: Float32Array,
     words: Omit<Word, 'line'>[] | null = null;
   if (narrator && chosen === MY_VOICE) pcm = await cloneSpeech(spoken(l.text), speed);
+  else if (narrator && isActor(chosen))
+    pcm = await stretch(
+      (await actorSpeech(passage(p, s, lines))).pcm,
+      p.settings.voice.speed * (p.settings.format === 'short' ? 1.05 : 1),
+    );
   else if (provider === 'elevenlabs') {
     const id = narrator && chosen ? chosen : config.elevenlabs.voices[role];
     const r = await elevenSpeech(spoken(l.text), id, l.emotion, speed, {
@@ -139,10 +179,13 @@ export async function speakScene(p: Project, s: Scene, provider: Provider, key: 
   let t = 0,
     conf = 0,
     aligned: VoiceTake['aligned'] = 'model';
-  for (let i = 0; i < s.lines.length; i++) {
-    const r = await speakLine(p, s, i, provider),
+  const spokenTogether = passages(p, s);
+  for (const [k, lines] of spokenTogether.entries()) {
+    const r = await speakLines(p, s, lines, provider),
       dur = r.pcm.length / SR,
-      sw = scriptWords([s.lines[i]]);
+      last = s.lines[lines.at(-1)!],
+      following = spokenTogether[k + 1] && s.lines[spokenTogether[k + 1][0]],
+      sw = scriptWords(lines.map((i) => s.lines[i]));
     let ws: Omit<Word, 'line'>[];
     if (r.words && r.words.length === sw.length) {
       ws = r.words.map((w, k) => ({ ...w, w: sw[k].w }));
@@ -153,16 +196,13 @@ export async function speakScene(p: Project, s: Scene, provider: Provider, key: 
       ws = a.words;
       conf += a.confidence * sw.length;
     } else {
-      const e = estimateWords([s.lines[i]]),
+      const e = estimateWords(lines.map((i) => s.lines[i])),
         k = dur / e.duration;
       ws = e.words.map((w) => ({ w: w.w, s: w.s * k, e: w.e * k }));
       aligned = 'estimate';
     }
-    ws.forEach((w) => words.push({ w: w.w, s: w.s + t, e: Math.min(w.e, dur) + t, line: i }));
-    const gap =
-      i < s.lines.length - 1
-        ? (s.lines[i].speaker === s.lines[i + 1].speaker ? 0.1 : 0.2) + s.lines[i].pause
-        : s.lines[i].pause;
+    ws.forEach((w, i) => words.push({ w: w.w, s: w.s + t, e: Math.min(w.e, dur) + t, line: lines[sw[i]?.line ?? 0] }));
+    const gap = following ? (last.speaker === following.speaker ? 0.1 : 0.2) + last.pause : last.pause;
     parts.push(r.pcm, new Float32Array(Math.round(gap * SR)));
     t += dur + Math.round(gap * SR) / SR;
   }
@@ -174,6 +214,9 @@ export async function speakScene(p: Project, s: Scene, provider: Provider, key: 
   }
   const file = `audio/${key}.wav`;
   await writeWav(projectDir(p.id, file), pcm);
+  if (isActor(p.settings.voice.narrator))
+    for (const lines of spokenTogether)
+      if (s.lines[lines[0]].speaker === 'narrator') forgetPassage(passage(p, s, lines));
   return {
     hash: key,
     file,
@@ -227,6 +270,17 @@ export async function ensureVoices(p: Project, report: Report, only?: string[]):
       message:
         'No voice installed, so timing is estimated and the video will be silent. Run "npm run setup" or set ELEVENLABS_API_KEY.',
     });
+  if (isActor(p.settings.voice.narrator) && provider !== 'silent')
+    await rehearse(
+      todo
+        .filter((s) => !fs.existsSync(path.join(cacheDir, `${takeHash(p, s, provider)}.json`)))
+        .flatMap((s) =>
+          passages(p, s)
+            .filter(([i]) => s.lines[i].speaker === 'narrator')
+            .map((lines) => passage(p, s, lines)),
+        ),
+      report,
+    );
   for (const [i, s] of todo.entries()) {
     checkCancelled();
     const key = takeHash(p, s, provider),
@@ -339,6 +393,8 @@ export async function importRecording(p: Project, file: string, report: Report, 
   return confidence;
 }
 const SAMPLE = "Here's something strange. Everything you're about to see was drawn with sticks.";
+const ACTOR_SAMPLE =
+  "Okay, so here's something strange. Everything you're about to see... was drawn with sticks. Yeah, I know.";
 const level = (pcm: Float32Array) => {
   const g = Math.min(6, 0.115 / Math.max(1e-4, rmsOf(pcm)));
   return pcm.map((x) => x * g);
@@ -348,6 +404,16 @@ export async function voiceSample(name: string): Promise<string> {
   if (name === MY_VOICE) {
     const file = path.join(config.cache, 'voices', `${MY_VOICE}-${myVoiceId()}.wav`);
     if (!fs.existsSync(file)) await writeWav(file, level(await cloneSpeech(SAMPLE, 1)));
+    return path.resolve(file);
+  }
+  if (isActor(name)) {
+    const file = path.join(config.cache, 'voices', `actor1-${name.toLowerCase()}.wav`);
+    if (!fs.existsSync(file)) {
+      const q = { voice: name.toLowerCase(), text: ACTOR_SAMPLE, how: direction(['curious', 'playful']) },
+        { pcm } = await actorSpeech(q);
+      await writeWav(file, level(await stretch(pcm, 1)));
+      forgetPassage(q);
+    }
     return path.resolve(file);
   }
   const sid = NARRATORS[name.toLowerCase()];

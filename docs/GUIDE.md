@@ -62,7 +62,7 @@ Deleting a video moves it to `projects/.trash`. The studio answers only your own
 | `npm run resume` | Carry on with a video that stopped halfway |
 | `npm run projects` | List projects. Add `--project <id>` to any command |
 
-Options for `video`: `--duration 30s|60s|3m|5m|8m|10m|15m|20m` (8 minutes unless you say otherwise), `--format short|long`, `--age everyone|kids|teens|young-adults|adults|older`, `--take "your own opinion"`, `--audience`, `--tone`, `--complexity simple|medium|deep`, `--style classic|notebook|pastel|bold`, `--voice bella|sarah|michael|george|...`, `--final`, `--no-render`.
+Options for `video`: `--duration 30s|60s|3m|5m|8m|10m|15m|20m` (8 minutes unless you say otherwise), `--format short|long`, `--age everyone|kids|teens|young-adults|adults|older`, `--take "your own opinion"`, `--audience`, `--tone`, `--complexity simple|medium|deep`, `--style classic|notebook|pastel|bold`, `--voice aiden|ryan|bella|sarah|michael|george|...`, `--final`, `--no-render`.
 
 Nothing is ever published. `approve` refuses to run until the final file matches the current project, and only copies a file on your computer.
 
@@ -78,6 +78,7 @@ Claude picks the scenes your request is about, and only those are rewritten, re-
 
 ## Your own voice, music and sounds
 
+- **A lifelike narrator**: press **Install the lifelike narrator** on the **Setup** page, or run `npm run setup -- --lifelike`. Then choose **Aiden** or **Ryan** under Narrator. They use [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS), which is free, runs on your computer and is told how each part should feel. It is a 6 GB download, wants 16 GB of memory, and is slow: from about as long as the finished speech on a fast processor to several times that on an ordinary laptop. The other characters keep their quick voices.
 - **A free copy of your voice**: on the **Setup** page, read a short passage aloud and press **Make my voice**. The first time it downloads about 730 MB. Then choose **My own voice** under Narrator, and it reads every script. It runs on your computer with [Chatterbox Turbo](https://huggingface.co/ResembleAI/chatterbox-turbo-ONNX), needs no graphics card, and your recording stays in `my-style/`, which is never committed. Narration takes about twice as long as the finished speech, and the studio listens to every line and speaks it again if words went missing. English only. Copy only your own voice, or one whose owner said yes.
 - **Reading it yourself**: record the whole script (`projects/<id>/script.md`) in one take. It is cut into scenes and every word is timed, so animation and subtitles follow you. English only.
 - **Music**: choose a file under **Look**, or put `assets/music/playful.mp3` (any mood name) for all videos.
@@ -139,5 +140,6 @@ Instead of a Claude key you can sign in with `ant auth login` ([ant CLI](https:/
 - Read `script.md` before you publish. Facts are labelled by where they came from, but nobody has checked them for you.
 - A 60-second Short takes a few minutes to write, and rendering runs at roughly half to full speed of playback on four cores. Later renders only redraw what changed.
 - Without Claude you can still make a rough draft from a source file, use the sample, change settings and render. New topics and scene rewrites need Claude.
+- [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS), the lifelike narrator, is Apache 2.0 licensed.
 - [Chatterbox](https://github.com/resemble-ai/chatterbox), used to copy your voice, is MIT licensed. The version used here does not add Resemble AI's inaudible watermark.
 - [Remotion](https://remotion.dev/license) is free for individuals and small companies; larger companies need a licence.

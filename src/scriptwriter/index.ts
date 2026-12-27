@@ -32,6 +32,7 @@ const SYSTEM = `You write narration for an animated stickman explainer channel o
 
 VOICE
 - Plain spoken language for the age group in the brief: short sentences, concrete nouns, "you". One idea per sentence.
+- Write for the ear, the way a person tells a friend something surprising: contractions, a mix of very short and longer sentences, a question or a plain reaction where one would really come ("That's the weird part."). Read each line aloud in your head; if nobody would say it like that, rewrite it. No "um" or other filler, because every word is also shown as a subtitle.
 - Funny because it is specific and true, never because it is random. Understatement beats exclamation marks.
 - Written for the ear. Contractions, fragments, rhythm. Spell numbers and symbols the way they are said ("ninety percent", not "90%").
 - No greeting, no "in this video", no "let's dive in", no summary of what is coming.
