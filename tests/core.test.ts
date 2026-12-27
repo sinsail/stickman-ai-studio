@@ -475,3 +475,50 @@ test('sound effects stay sparse: small movements are silent and the rest are spa
     ['fail'],
   );
 });
+
+test('a finished video is out of date once its music changes, and old soundtracks are cleared', async () => {
+  const { contentKey } = await import('../src/render'),
+    { soundtrackKey } = await import('../src/audio/mix'),
+    p = make('music-test'),
+    music = projectDir(p.id, 'music.mp3');
+  fs.mkdirSync(projectDir(p.id), { recursive: true });
+  const before = contentKey(p, 'x'),
+    sound = soundtrackKey(p);
+  fs.writeFileSync(music, 'la la');
+  assert.notEqual(contentKey(p, 'x'), before);
+  assert.notEqual(soundtrackKey(p), sound);
+});
+test('takes of slow voices are kept, then cleared after a month', async () => {
+  const { keepTake, readTake, takeFile, tidyTakes } = await import('../src/voiceover/takes'),
+    file = takeFile(['test', 1]);
+  keepTake(file, Float32Array.of(0.5, -0.25));
+  assert.deepEqual([...readTake(file)], [0.5, -0.25]);
+  tidyTakes();
+  assert.ok(fs.existsSync(file));
+  tidyTakes(Date.now() + 31 * 864e5);
+  assert.ok(!fs.existsSync(file));
+});
+test('saying a scene differently asks for a new take, and changes nothing else', async () => {
+  const { sayAgain, withLines } = await import('../src/video-editor/manual'),
+    p = make('again'),
+    keep = takeHash(p, p.scenes[1], 'kokoro'),
+    was = takeHash(p, p.scenes[0], 'kokoro'),
+    words = JSON.stringify(p.scenes[0].lines);
+  sayAgain(p, p.scenes[0].id);
+  assert.notEqual(takeHash(p, p.scenes[0], 'kokoro'), was);
+  assert.equal(takeHash(p, p.scenes[1], 'kokoro'), keep);
+  assert.equal(JSON.stringify(p.scenes[0].lines), words);
+  // Removing a line leaves the pauses of the others with their own words.
+  const s = structuredClone(p.scenes[0]);
+  s.lines = ['One.', 'Two.', 'Three.'].map((text, i) => ({ speaker: 'narrator', text, emotion: 'neutral', pause: i }));
+  assert.deepEqual(
+    withLines(s, [s.lines[0], s.lines[2]]).lines.map((l) => l.pause),
+    [0, 2],
+  );
+});
+
+test('a transcript is compared with the script by sound, not by exact spelling', async () => {
+  const { missingWords } = await import('../src/voiceover/align');
+  assert.deepEqual(missingWords('His shoes are still in the box.', 'his shoes are still in the box'), []);
+  assert.deepEqual(missingWords('The colour is bright.', 'the color is'), ['bright']);
+});

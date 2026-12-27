@@ -85,10 +85,37 @@ async function musicFile(p: Project, seconds: number): Promise<string | undefine
   return f;
 }
 
+/** Everything that decides how the soundtrack sounds. The first entry changes whenever the mixing itself does. */
+export const soundtrackKey = (p: Project) =>
+  hash([
+    'mix9',
+    p.scenes,
+    p.settings,
+    Object.values(p.voices).map((x) => x.hash),
+    ['mp3', 'wav', 'm4a', 'ogg'].map(
+      (x) => fs.statSync(projectDir(p.id, `music.${x}`), { throwIfNoEntry: false })?.mtimeMs,
+    ),
+  ]);
+/** A soundtrack is about 90 MB for eight minutes and quick to remake, so only the newest few are kept. */
+function dropOldMixes(p: Project, keep = 3) {
+  const dir = projectDir(p.id, 'audio'),
+    old = fs
+      .readdirSync(dir)
+      .filter((f) => /^mix-\w+\.wav$/.test(f))
+      .map((f) => ({ f: path.join(dir, f), at: fs.statSync(path.join(dir, f)).mtimeMs }))
+      .sort((a, b) => b.at - a.at)
+      .slice(keep);
+  for (const { f } of old)
+    try {
+      fs.rmSync(f, { force: true });
+    } catch {
+      /* Windows will not delete a file that is still playing. It goes next time. */
+    }
+}
 const busy = new Map<string, Promise<string>>();
 /** Narration, effects and ducked music, mastered to YouTube loudness. Returns the path of a WAV file. */
 export function mixAudio(p: Project, report: Report): Promise<string> {
-  const k = hash([p.id, p.scenes, p.settings, Object.values(p.voices).map((x) => x.hash)]);
+  const k = `${p.id}/${soundtrackKey(p)}`;
   if (!busy.has(k))
     busy.set(
       k,
@@ -98,15 +125,7 @@ export function mixAudio(p: Project, report: Report): Promise<string> {
 }
 async function mix(p: Project, report: Report): Promise<string> {
   const v = resolveVideo(p),
-    key = hash([
-      'mix8',
-      p.scenes,
-      p.settings,
-      Object.values(p.voices).map((x) => x.hash),
-      ['mp3', 'wav', 'm4a', 'ogg'].map(
-        (x) => fs.statSync(projectDir(p.id, `music.${x}`), { throwIfNoEntry: false })?.mtimeMs,
-      ),
-    ]);
+    key = soundtrackKey(p);
   const out = projectDir(p.id, 'audio', `mix-${key}.wav`);
   if (fs.existsSync(out)) return out;
   report({ stage: 'audio', message: 'Composing music and placing sound effects' });
@@ -188,6 +207,7 @@ async function mix(p: Project, report: Report): Promise<string> {
   else fs.copyFileSync(raw, done);
   fs.rmSync(raw);
   moveFile(done, out);
+  dropOldMixes(p);
   return out;
 }
 /** Compressing to AAC lifts peaks by about a decibel, so they are held lower here to stay clean in the MP4. */

@@ -8,7 +8,7 @@ import type { Project } from '../core/schema';
 import { hash, projectDir, saveProject } from '../core/store';
 import { resolveVideo } from '../animation-engine/resolve';
 import { ffmpeg } from '../audio/pcm';
-import { mixAudio } from '../audio/mix';
+import { mixAudio, soundtrackKey } from '../audio/mix';
 import { ensureVoices } from '../voiceover';
 import { engineHash, renderClip } from './engine';
 
@@ -44,11 +44,7 @@ export const clipFile = (p: Project, i: number, q: Quality, engine?: string) =>
 export const videoFile = (p: Project, q: Quality) => projectDir(p.id, q === 'final' ? 'final.mp4' : 'preview.mp4');
 /** Which exact version of the project a finished file shows. */
 export const contentKey = (p: Project, engine = engineHash()) =>
-  hash([
-    p.scenes.map((_, i) => clipKey(p, i, 'final', engine)),
-    p.settings.audio,
-    Object.values(p.voices).map((v) => v.hash),
-  ]);
+  hash([p.scenes.map((_, i) => clipKey(p, i, 'final', engine)), soundtrackKey(p)]);
 
 export async function renderScene(p: Project, i: number, q: Quality, report: Report): Promise<string> {
   const f = clipFile(p, i, q);

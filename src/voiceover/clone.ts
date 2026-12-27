@@ -10,6 +10,7 @@ import { hash } from '../core/store';
 import { alignWords, scriptWords } from './align';
 import type { SpeakReply, SpeakRequest } from './clone-worker';
 import { hear } from './local';
+import { keepTake, readTake, takeFile, tidyTakes } from './takes';
 
 /** What the narrator setting holds when the creator's own voice is chosen. */
 export const MY_VOICE = 'my-voice';
@@ -103,7 +104,8 @@ function worker(): ChildProcess {
     else w?.done(r.pcm);
   });
   const ended = (why: string) => {
-    if (child === c) child = undefined;
+    if (child !== c) return;
+    child = undefined;
     const all = [...waiting.values()];
     waiting.clear();
     for (const w of all) w.fail(new Error(`Your voice copy stopped working. ${why}`.trim()));
@@ -168,17 +170,21 @@ export function takeScore(text: string, heard: { w: string; s: number; e: number
 const TRIES = 3,
   GOOD = 0.85;
 /** Speak in the creator's voice. Every take is listened to, and a bad one is spoken again. */
-export async function cloneSpeech(text: string, speed: number): Promise<Float32Array> {
+export async function cloneSpeech(text: string, speed: number, take = 0): Promise<Float32Array> {
   if (!hasMyVoice()) throw new Error('There is no copy of your voice yet. Make one on the Setup page.');
   if (!hasClone()) throw new Error('Voice copying is not installed. Open the Setup page and make your voice again.');
+  tidyTakes();
   const parts: Float32Array[] = [];
   for (const part of speakable(text)) {
-    let best: { pcm: Float32Array; score: number } | undefined;
+    const file = takeFile(['clone1', myVoiceId(), part, take]);
+    let best = fs.existsSync(file) ? { pcm: readTake(file), score: 1 } : undefined;
+    const known = Boolean(best);
     for (let i = 0; i < TRIES && (best?.score ?? 0) < GOOD; i++) {
-      const pcm = await ask(part, 7 + i * 101),
+      const pcm = await ask(part, 7 + i * 101 + take * 1009),
         score = takeScore(part, await hear(resample(pcm, RATE, 16000), 16000), pcm.length / RATE);
       if (!best || score > best.score) best = { pcm, score };
     }
+    if (!known) keepTake(file, best!.pcm);
     if (parts.length) parts.push(new Float32Array(0.12 * RATE));
     parts.push(best!.pcm);
   }

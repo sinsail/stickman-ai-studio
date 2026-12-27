@@ -81,11 +81,13 @@ export const SceneEditor: React.FC<{
   index: number;
   busy: boolean;
   offline: boolean;
+  /** The narrator reads a line differently each time. */
+  canRepeat: boolean;
   play: () => void;
   select: (i: number) => void;
   reload: () => void;
   fail: (e: unknown) => void;
-}> = ({ project, index, busy, offline, play, select, reload, fail }) => {
+}> = ({ project, index, busy, offline, canRepeat, play, select, reload, fail }) => {
   const [writing, setWriting] = useState(false),
     [note, setNote] = useState(''),
     scene = project.scenes[index],
@@ -95,6 +97,7 @@ export const SceneEditor: React.FC<{
     request.then(() => {
       if (next !== undefined) select(next);
       reload();
+      return true;
     }, fail);
   return (
     <section className="detail">
@@ -153,6 +156,19 @@ export const SceneEditor: React.FC<{
             <button className="link" disabled={busy} onClick={() => setWriting(true)}>
               Edit the words
             </button>
+            {canRepeat && scene.lines.some((l) => l.speaker === 'narrator') && (
+              <>
+                {' · '}
+                <button
+                  className="link"
+                  disabled={busy}
+                  title="The same words, with another reading"
+                  onClick={() => act(api(`${here}/again`, {}))}
+                >
+                  Say it differently
+                </button>
+              </>
+            )}
           </>
         )}
         <p className="note">{scene.visual}</p>
@@ -166,7 +182,7 @@ export const SceneEditor: React.FC<{
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          act(api(here, { instruction: note })).then(() => setNote(''));
+          act(api(here, { instruction: note })).then((ok) => ok && setNote(''));
         }}
       >
         <label>

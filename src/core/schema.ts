@@ -160,6 +160,8 @@ export const Scene = z.object({
   transition: pick(TRANSITIONS, 'wipe').default('wipe'),
   /** Seconds held after the last word. */
   hold: z.number().min(0).max(4).catch(0.35).default(0.35),
+  /** Which reading of the words is used. Raised by "Say it differently". */
+  take: z.number().int().min(0).catch(0).default(0),
   /** Facts used here, and whether the visual is an analogy rather than a literal claim. */
   claims: z
     .array(

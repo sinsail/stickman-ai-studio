@@ -93,7 +93,7 @@ const Title: React.FC<{ view: View; busy: boolean; run: PanelProps['run']; meta:
           className="rename"
           onSubmit={(e) => {
             e.preventDefault();
-            void run('/rename', { title: draft }).then(() => setDraft(null));
+            void run('/rename', { title: draft }).then((ok) => ok && setDraft(null));
           }}
         >
           <input
@@ -151,7 +151,11 @@ export const Studio: React.FC<{
     [scenes, settings, voices, base, soundKey],
   );
   const run = useCallback<PanelProps['run']>(
-    (path, body = {}, method) => api(base + path, body, method).then(reload, fail),
+    (path, body = {}, method) =>
+      api(base + path, body, method).then(
+        () => (reload(), true),
+        (e) => (fail(e), false),
+      ),
     [base, reload, fail],
   );
   const jump = useCallback(
@@ -258,6 +262,7 @@ export const Studio: React.FC<{
           select={select}
           reload={reload}
           fail={fail}
+          canRepeat={status.elevenlabs || ['my-voice', ...status.lifelike.voices].includes(settings.voice.narrator)}
         />
       </main>
       <aside className="box">

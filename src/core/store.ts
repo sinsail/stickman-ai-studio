@@ -128,7 +128,11 @@ export function copyProject(id: string): Project {
     'music.m4a',
     'music.ogg',
   ])
-    if (fs.existsSync(projectDir(id, part))) fs.cpSync(projectDir(id, part), projectDir(to, part), { recursive: true });
+    if (fs.existsSync(projectDir(id, part)))
+      fs.cpSync(projectDir(id, part), projectDir(to, part), {
+        recursive: true,
+        filter: (f) => !/[\\/]mix-[^\\/]*$/.test(f),
+      });
   const now = new Date().toISOString(),
     copy = Project.parse({ ...p, id: to, createdAt: now, status: 'draft', script: { ...p.script, title } });
   commitProject(copy, `Copied from "${p.script.title}"`);

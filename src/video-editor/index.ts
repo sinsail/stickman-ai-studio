@@ -3,12 +3,14 @@ import { z } from 'zod';
 import { CAST, EMOTIONS, MOODS, PURPOSES } from '../core/catalog';
 import type { Report } from '../core/progress';
 import { Line, Project, Scene, Settings } from '../core/schema';
+import { Cancelled } from '../core/job';
 import { commitProject } from '../core/store';
 import { resolveVideo } from '../animation-engine/resolve';
 import { directScenes, type Words } from '../scene-generator';
 import { askJson, brain } from '../scriptwriter/llm';
 import { audienceNote } from '../storytelling/audience';
 import { factSheet } from '../research';
+import { ensureVoices } from '../voiceover';
 import { creatorGuide } from '../storytelling/guide';
 import { claimsToBeExpert, openingProblems } from '../storytelling/structure';
 import { quickEdit } from './rules';
@@ -70,7 +72,7 @@ export async function editProject(before: Project, request: string, report: Repo
   if (quick) {
     quick.apply(p.settings);
     p.settings = Settings.parse(p.settings);
-    return done(p, before, quick.say, request);
+    return done(p, before, quick.say, request, report);
   }
   if (brain() === 'offline')
     throw new Error(
@@ -87,7 +89,7 @@ export async function editProject(before: Project, request: string, report: Repo
     (v) => check(v, p),
   );
   await applyPlan(p, plan, report);
-  return done(p, before, plan.summary, request);
+  return done(p, before, plan.summary, request, report);
 }
 function check(v: Plan, p: Project): string[] {
   const ids = new Set(p.scenes.map((s) => s.id)),
@@ -158,9 +160,21 @@ async function applyPlan(p: Project, plan: Plan, report: Report) {
   const fresh = only.length
     ? await directScenes(p.script, words, p.settings, { only, notes, current, format: p.settings.format }, report)
     : [];
-  p.scenes = words.map((w) => fresh.find((s) => s.id === w.id) ?? current[w.id]);
+  p.scenes = words.map((w) => {
+    const s = fresh.find((x) => x.id === w.id);
+    return s ? { ...s, take: current[w.id]?.take ?? 0 } : current[w.id];
+  });
 }
-function done(p: Project, before: Project, summary: string, note: string): EditResult {
+/** Record what changed, and only then keep the edit, so stopping halfway leaves the video as it was. */
+async function done(p: Project, before: Project, summary: string, note: string, report: Report): Promise<EditResult> {
+  let silent: unknown;
+  try {
+    await ensureVoices(p, report);
+  } catch (e) {
+    if (e instanceof Cancelled) throw e;
+    // The new scenes cost time and perhaps money, so they are kept even when the voice fails.
+    silent = e;
+  }
   const old = new Map(before.scenes.map((s) => [s.id, JSON.stringify(s)])),
     changed = p.scenes.filter((s) => old.get(s.id) !== JSON.stringify(s)).map((s) => s.id);
   const removed = before.scenes.filter((s) => !p.scenes.some((q) => q.id === s.id)).map((s) => s.id);
@@ -170,13 +184,15 @@ function done(p: Project, before: Project, summary: string, note: string): EditR
     return JSON.stringify(r);
   };
   if (p.status !== 'draft') p.status = 'draft';
+  const version = commitProject(p, note);
+  if (silent) throw silent;
   return {
     project: p,
     summary,
     changed,
     removed,
     everyScene: look(before.settings) !== look(p.settings),
-    version: commitProject(p, note),
+    version,
   };
 }
 /** Fresh take on one scene, optionally steered. */
@@ -213,12 +229,13 @@ export async function regenerateScene(
     },
     report,
   );
-  p.scenes = p.scenes.map((s) => (s.id === id ? fresh : s));
+  p.scenes = p.scenes.map((s) => (s.id === id ? { ...fresh, take: cur.take } : s));
   return done(
     p,
     before,
     `Scene ${before.scenes.indexOf(before.scenes.find((s) => s.id === id)!) + 1} has a new version.`,
     `Regenerate ${id}${instruction ? `: ${instruction}` : ''}`,
+    report,
   );
 }
 export type { Scene };

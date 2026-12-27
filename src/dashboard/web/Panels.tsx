@@ -7,8 +7,8 @@ export interface PanelProps {
   view: View;
   status: Status;
   busy: boolean;
-  /** Send a request about this project, then refresh. */
-  run: (path: string, body?: unknown, method?: 'POST' | 'DELETE') => Promise<void>;
+  /** Send a request about this project, then refresh. False if it was refused, so what was typed can stay. */
+  run: (path: string, body?: unknown, method?: 'POST' | 'DELETE') => Promise<boolean>;
   fail: (e: unknown) => void;
 }
 const IDEAS = [
@@ -28,7 +28,7 @@ export const EditPanel: React.FC<PanelProps> = ({ view, status, busy, run }) => 
       <form
         onSubmit={(e) => {
           e.preventDefault();
-          void run('/edit', { text }).then(() => setText(''));
+          void run('/edit', { text }).then((ok) => ok && setText(''));
         }}
       >
         <label>

@@ -6,12 +6,12 @@ import { CAST, TRANSITIONS } from '../core/catalog';
 import type { Report } from '../core/progress';
 import { DIMENSIONS, sceneText, type Project } from '../core/schema';
 import { projectDir, writeJson } from '../core/store';
-import { normWord, tokenize } from '../animation-engine/cues';
+import { tokenize } from '../animation-engine/cues';
 import { resolveVideo, TRANSITION_SECONDS } from '../animation-engine/resolve';
 import { loudness } from '../audio/mix';
 import { decode } from '../audio/pcm';
 import { isCurrent, videoFile } from '../render';
-import { similarity } from '../voiceover/align';
+import { missingWords } from '../voiceover/align';
 import { sceneProblems } from '../scene-generator/validate';
 import { pickProvider, takeHash } from '../voiceover';
 import { hasModel, transcribe } from '../voiceover/local';
@@ -165,12 +165,8 @@ export async function checkProject(p: Project, report: Report, o: { listen?: boo
         message: `Listening to scene ${i + 1}/${p.scenes.length}`,
         percent: i / p.scenes.length,
       });
-      const want = tokenize(sceneText(s)).map(normWord),
-        got = tokenize((await transcribe(await decode(projectDir(p.id, t.file), 16000), 16000)).replace(/-/g, ' ')).map(
-          normWord,
-        ),
-        joined = got.join('');
-      const miss = want.filter((w) => !joined.includes(w) && !got.some((g) => similarity(g, w) > 0.6));
+      const want = tokenize(sceneText(s)),
+        miss = missingWords(sceneText(s), await transcribe(await decode(projectDir(p.id, t.file), 16000), 16000));
       hit += want.length - miss.length;
       total += want.length;
       if (miss.length / want.length > 0.25 && miss.length > 2 && t.duration < 29)

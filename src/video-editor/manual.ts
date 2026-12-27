@@ -26,15 +26,19 @@ export function withLines(before: Scene, edits: LineEdit[]): Scene {
   const scene = structuredClone(before),
     allowed = new Set(['narrator', ...scene.lines.map((l) => l.speaker), ...scene.characters.map((c) => c.id)]);
   scene.lines = edits
-    .map((e, i) => ({
-      speaker: allowed.has(e.speaker) ? e.speaker : 'narrator',
-      text: e.text.replace(/\s+/g, ' ').trim(),
-      emotion: (EMOTIONS as readonly string[]).includes(e.emotion ?? '')
-        ? (e.emotion as Emotion)
-        : (before.lines[i]?.emotion ?? 'neutral'),
-      pause: before.lines[i]?.pause ?? 0,
-      ...(before.lines[i]?.punch ? { punch: before.lines[i].punch } : {}),
-    }))
+    .map((e, i) => {
+      // A line keeps its own pause and highlight when a line above it is removed.
+      const old = before.lines.find((l) => l.text === e.text && l.speaker === e.speaker) ?? before.lines[i];
+      return {
+        speaker: allowed.has(e.speaker) ? e.speaker : 'narrator',
+        text: e.text.replace(/\s+/g, ' ').trim(),
+        emotion: (EMOTIONS as readonly string[]).includes(e.emotion ?? '')
+          ? (e.emotion as Emotion)
+          : (old?.emotion ?? 'neutral'),
+        pause: old?.pause ?? 0,
+        ...(old?.punch ? { punch: old.punch } : {}),
+      };
+    })
     .filter((l) => l.text);
   if (!scene.lines.length) throw new Error('A scene needs at least one line. Delete the scene to remove it.');
   const was = estimateWords(before.lines),
@@ -57,10 +61,20 @@ const save = (p: Project, note: string) => {
   commitProject(p, note);
   return p;
 };
+/** Changes the project but does not save it, because the new words have to be spoken first. */
 export function editLines(p: Project, id: string, lines: LineEdit[]) {
   const i = find(p, id);
   p.scenes[i] = withLines(p.scenes[i], lines);
-  return save(p, `New words in scene ${i + 1}`);
+  p.status = 'draft';
+  return `New words in scene ${i + 1}`;
+}
+/** The same words, spoken again. The number is random, so a reading that was undone does not come back. Voices that read a line the same way every time cannot do this. */
+export function sayAgain(p: Project, id: string) {
+  const i = find(p, id);
+  p.scenes[i] = { ...p.scenes[i], take: 1 + Math.floor(Math.random() * 1e6) };
+  delete p.voices[id];
+  p.status = 'draft';
+  return `Said scene ${i + 1} differently`;
 }
 export function moveScene(p: Project, id: string, to: number) {
   const from = find(p, id),

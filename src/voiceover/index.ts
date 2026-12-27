@@ -10,7 +10,7 @@ import { hash, projectDir } from '../core/store';
 import { bounds, decode, resample, rmsOf, SR, writeWav } from '../audio/pcm';
 import { estimateWords, tokenize } from '../animation-engine/cues';
 import { alignWords, scriptWords } from './align';
-import { ACTORS, actorSpeech, direction, forgetPassage, isActor, type Passage, rehearse } from './actor';
+import { ACTORS, actorSpeech, direction, isActor, type Passage, rehearse } from './actor';
 import { cloneSpeech, MY_VOICE, myVoiceId, stretch } from './clone';
 import { elevenSpeech } from './elevenlabs';
 import { hasModel, hear, kokoro } from './local';
@@ -87,6 +87,7 @@ export function takeHash(p: Project, s: Scene, provider: Provider) {
     v.speed,
     p.settings.format,
     provider === 'elevenlabs' ? config.elevenlabs.model : '',
+    ...(s.take ? [s.take] : []),
   ]);
 }
 
@@ -105,6 +106,8 @@ export function passages(p: Project, s: Scene): number[][] {
       l.speaker === 'narrator' &&
       before.speaker === 'narrator' &&
       before.pause < 0.5 &&
+      // Whispered lines are mixed at a lower level than spoken ones.
+      (before.emotion === 'whisper') === (l.emotion === 'whisper') &&
       last.reduce((n, k) => n + s.lines[k].text.length, l.text.length) < 420
     )
       last.push(i);
@@ -116,6 +119,7 @@ const passage = (p: Project, s: Scene, lines: number[]): Passage => ({
   voice: p.settings.voice.narrator.toLowerCase(),
   text: lines.map((i) => spoken(s.lines[i].text)).join(' '),
   how: direction(lines.map((i) => s.lines[i].emotion)),
+  take: s.take,
 });
 
 async function speakLines(
@@ -133,7 +137,7 @@ async function speakLines(
     speed = p.settings.voice.speed * PACE[l.emotion] * (p.settings.format === 'short' ? 1.07 : 1);
   let pcm: Float32Array,
     words: Omit<Word, 'line'>[] | null = null;
-  if (narrator && chosen === MY_VOICE) pcm = await cloneSpeech(spoken(l.text), speed);
+  if (narrator && chosen === MY_VOICE) pcm = await cloneSpeech(spoken(l.text), speed, s.take);
   else if (narrator && isActor(chosen))
     pcm = await stretch(
       (await actorSpeech(passage(p, s, lines))).pcm,
@@ -214,9 +218,6 @@ export async function speakScene(p: Project, s: Scene, provider: Provider, key: 
   }
   const file = `audio/${key}.wav`;
   await writeWav(projectDir(p.id, file), pcm);
-  if (isActor(p.settings.voice.narrator))
-    for (const lines of spokenTogether)
-      if (s.lines[lines[0]].speaker === 'narrator') forgetPassage(passage(p, s, lines));
   return {
     hash: key,
     file,
@@ -244,13 +245,10 @@ function speakOnce(p: Project, s: Scene, provider: Provider, key: string, meta: 
     );
   return speaking.get(id)!;
 }
-/** Bring every scene's narration up to date. Only scenes whose words or voice changed are spoken again. */
-export async function ensureVoices(p: Project, report: Report, only?: string[]): Promise<string[]> {
-  const provider = pickProvider(p),
-    changed: string[] = [],
-    cacheDir = projectDir(p.id, 'audio');
-  const todo = p.scenes.filter((s) => {
-    if (only && !only.includes(s.id)) return false;
+/** Scenes whose narration is missing, or was made for other words or another voice. */
+export function unspoken(p: Project): Scene[] {
+  const provider = pickProvider(p);
+  return p.scenes.filter((s) => {
     const cur = p.voices[s.id];
     if (
       cur?.provider === 'recording' &&
@@ -263,6 +261,27 @@ export async function ensureVoices(p: Project, report: Report, only?: string[]):
       !cur || cur.hash !== takeHash(p, s, provider) || (cur.file !== null && !fs.existsSync(projectDir(p.id, cur.file)))
     );
   });
+}
+/** Bring every scene's narration up to date. Only scenes whose words or voice changed are spoken again. */
+export function ensureVoices(p: Project, report: Report, only?: string[]): Promise<string[]> {
+  if (!hasSlowVoice(p)) return bringUpToDate(p, report, only);
+  // One at a time: the player and a job may want the same passages, and two copies of a large voice do not fit in memory.
+  const mine = turn.then(() => bringUpToDate(p, report, only));
+  turn = mine.then(
+    () => {},
+    () => {},
+  );
+  return mine;
+}
+let turn: Promise<void> = Promise.resolve();
+/** Voices that take minutes, and that read a line a little differently each time. */
+export const hasSlowVoice = (p: Project) =>
+  p.settings.voice.narrator === MY_VOICE || isActor(p.settings.voice.narrator);
+async function bringUpToDate(p: Project, report: Report, only?: string[]): Promise<string[]> {
+  const provider = pickProvider(p),
+    changed: string[] = [],
+    cacheDir = projectDir(p.id, 'audio'),
+    todo = unspoken(p).filter((s) => !only || only.includes(s.id));
   if (provider === 'silent' && todo.length)
     report({
       stage: 'voice',
@@ -409,10 +428,9 @@ export async function voiceSample(name: string): Promise<string> {
   if (isActor(name)) {
     const file = path.join(config.cache, 'voices', `actor1-${name.toLowerCase()}.wav`);
     if (!fs.existsSync(file)) {
-      const q = { voice: name.toLowerCase(), text: ACTOR_SAMPLE, how: direction(['curious', 'playful']) },
+      const q = { voice: name.toLowerCase(), text: ACTOR_SAMPLE, how: direction(['curious', 'playful']), take: 0 },
         { pcm } = await actorSpeech(q);
       await writeWav(file, level(await stretch(pcm, 1)));
-      forgetPassage(q);
     }
     return path.resolve(file);
   }

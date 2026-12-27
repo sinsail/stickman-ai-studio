@@ -88,3 +88,11 @@ export function alignWords(
 }
 export const scriptWords = (lines: { text: string }[]) =>
   lines.flatMap((l, line) => tokenize(l.text).map((w) => ({ w, line })));
+/** Words of the script that a plain transcript does not contain, allowing for spelling. */
+export function missingWords(script: string, transcript: string): string[] {
+  const got = tokenize(transcript.replace(/-/g, ' ')).map(normWord),
+    joined = got.join('');
+  return tokenize(script)
+    .map(normWord)
+    .filter((w) => !joined.includes(w) && !got.some((g) => similarity(g, w) > 0.6));
+}

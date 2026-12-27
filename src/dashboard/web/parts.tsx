@@ -59,10 +59,12 @@ export const Slider: React.FC<{
     <label>
       <span className="between">
         {label}
-        <output>{Math.round(now * 100)}%</output>
+        <span>{Math.round(now * 100)}%</span>
       </span>
       <input
         type="range"
+        aria-label={label}
+        aria-valuetext={`${Math.round(now * 100)}%`}
         min={min}
         max={max}
         step={step}

@@ -48,8 +48,8 @@ import {
   writeScriptDoc,
 } from '../studio';
 import { editProject, regenerateScene, useHook } from '../video-editor';
-import { copyScene, deleteScene, editLines, moveScene, type LineEdit } from '../video-editor/manual';
-import { ensureVoices, importRecording, narratorChoices, voiceSample } from '../voiceover';
+import { copyScene, deleteScene, editLines, moveScene, sayAgain, type LineEdit } from '../video-editor/manual';
+import { ensureVoices, importRecording, narratorChoices, unspoken, voiceSample } from '../voiceover';
 import { hasActor } from '../voiceover/actor';
 import { hasClone, hasMyVoice, MY_VOICE, removeMyVoice, saveMyVoice } from '../voiceover/clone';
 import { elevenVoices } from '../voiceover/elevenlabs';
@@ -157,6 +157,19 @@ export function createApp() {
       const result = await f(q, r);
       if (!r.headersSent) r.json(result ?? { ok: true });
     });
+
+  /** The player's pictures follow the narration, so a version without its own narration gets one straight away. */
+  const speakIfNeeded = (p: Project) => {
+    if (unspoken(p).length)
+      jobs.start('Recording the narration', p.id, async (report) => {
+        await ensureVoices(p, report);
+        saveProject(p);
+      });
+  };
+  const arrive = (p: Project) => {
+    writeScriptDoc(p);
+    speakIfNeeded(p);
+  };
 
   // The studio itself
   app.get(
@@ -454,7 +467,11 @@ export function createApp() {
   );
   app.post(
     '/api/sample',
-    change(() => ({ id: sampleProject().id })),
+    change(() => {
+      const p = sampleProject();
+      speakIfNeeded(p);
+      return { id: p.id };
+    }),
   );
 
   // Projects
@@ -523,8 +540,6 @@ export function createApp() {
       r.json(
         jobs.start(text, p.id, async (report) => {
           const e = await editProject(p, text, report);
-          await ensureVoices(e.project, report);
-          saveProject(e.project);
           writeScriptDoc(e.project);
           return { message: e.summary, changed: e.changed };
         }),
@@ -538,8 +553,6 @@ export function createApp() {
       r.json(
         jobs.start('Opening with a different hook', p.id, async (report) => {
           const e = await useHook(p, Number(q.params.n), report);
-          await ensureVoices(e.project, report);
-          saveProject(e.project);
           writeScriptDoc(e.project);
           return { message: e.summary, changed: e.changed };
         }),
@@ -566,12 +579,28 @@ export function createApp() {
   app.put(
     '/api/projects/:id/scenes/:scene/lines',
     change((q) => {
-      const p = editLines(project(q), String(q.params.scene), q.body.lines as LineEdit[]);
-      writeScriptDoc(p);
+      const p = project(q),
+        note = editLines(p, String(q.params.scene), q.body.lines as LineEdit[]);
       return jobs.start('Recording the new words', p.id, async (report) => {
         await ensureVoices(p, report);
-        saveProject(p);
+        commitProject(p, note);
+        writeScriptDoc(p);
         return { message: 'The scene uses your words.', changed: [String(q.params.scene)] };
+      });
+    }),
+  );
+  app.post(
+    '/api/projects/:id/scenes/:scene/again',
+    change((q) => {
+      const p = project(q),
+        note = sayAgain(p, String(q.params.scene));
+      return jobs.start('Saying the scene differently', p.id, async (report) => {
+        await ensureVoices(p, report);
+        commitProject(p, note);
+        return {
+          message: 'The scene has a new reading. Undo brings the old one back.',
+          changed: [String(q.params.scene)],
+        };
       });
     }),
   );
@@ -609,25 +638,25 @@ export function createApp() {
       const newVoice = JSON.stringify(next.voice) !== JSON.stringify(s.voice);
       p.settings = next;
       p.status = 'draft';
-      commitProject(p, `Settings: ${Object.keys(b).join(', ')}`);
-      if (!newVoice) return;
+      const note = `Settings: ${Object.keys(b).join(', ')}`;
+      if (!newVoice) return void commitProject(p, note);
       return jobs.start('Recording the new voice', p.id, async (report) => {
         await ensureVoices(p, report);
-        saveProject(p);
+        commitProject(p, note);
       });
     }),
   );
   app.post(
     '/api/projects/:id/undo',
-    change((q) => writeScriptDoc(undo(String(q.params.id)).project)),
+    change((q) => arrive(undo(String(q.params.id)).project)),
   );
   app.post(
     '/api/projects/:id/redo',
-    change((q) => writeScriptDoc(redo(String(q.params.id)).project)),
+    change((q) => arrive(redo(String(q.params.id)).project)),
   );
   app.post(
     '/api/projects/:id/restore/:v',
-    change((q) => writeScriptDoc(restore(String(q.params.id), Number(q.params.v)))),
+    change((q) => arrive(restore(String(q.params.id), Number(q.params.v)))),
   );
 
   // Sound

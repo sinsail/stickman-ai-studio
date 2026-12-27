@@ -5,15 +5,17 @@ import os from 'node:os';
 import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
+import { tokenize } from '../../animation-engine/cues';
 import type { Emotion } from '../../core/catalog';
 import { config } from '../../core/config';
 import { Cancelled, checkCancelled, jobContext } from '../../core/job';
 import { stopTree } from '../../core/platform';
 import type { Report } from '../../core/progress';
-import { hash } from '../../core/store';
 import { resample } from '../../audio/pcm';
 import { takeScore } from '../clone';
-import { hear } from '../local';
+import { missingWords } from '../align';
+import { hasModel, hear, transcribe } from '../local';
+import { keepTake, readTake, takeFile, tidyTakes } from '../takes';
 
 export const ACTORS = ['aiden', 'ryan'];
 export const isActor = (name: string) => ACTORS.includes(name.toLowerCase());
@@ -65,14 +67,11 @@ export interface Passage {
   voice: string;
   text: string;
   how: string;
+  /** Which reading of these words: another number gives another performance. */
+  take: number;
 }
 const RATE = 24000,
-  /** A passage that went well is not spoken again if the work is stopped halfway. */
-  fileFor = (q: Passage) => path.join(config.cache, 'voices', 'lines', `${hash(['qwen1', q])}.f32`);
-const read = (f: string) => {
-  const b = fs.readFileSync(f);
-  return new Float32Array(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength));
-};
+  takeFor = (q: Passage) => takeFile(['qwen2', q.voice, q.text, q.how, q.take]);
 /** The model makes 12.5 sounds a second. This is enough for very slow speech, and stops a take that never ends. */
 export const mostSounds = (text: string) => Math.ceil((text.split(/\s+/).length / 1.4 + 4) * 12.5);
 
@@ -128,7 +127,7 @@ function stop() {
   child = undefined;
   if (c) stopTree(c);
 }
-function speak(items: (Passage & { file: string })[], seed: number): Promise<void> {
+function speak(items: (Omit<Passage, 'take'> & { file: string })[], seed: number): Promise<void> {
   const { signal } = jobContext();
   checkCancelled();
   clearTimeout(idle);
@@ -155,40 +154,59 @@ export function groups<T extends { text: string }>(items: T[], size: number): T[
   for (let i = 0; i < sorted.length; i += size) out.push(sorted.slice(i, i + size));
   return out;
 }
-const TRIES = 3,
-  GOOD = 0.8;
+const GOOD = 0.8,
+  /** Asking for several takes together costs about as much time as asking for one. */
+  RETAKES = 4;
+/** How much of the text was said. The quick listener mishears now and then, so a second one confirms a bad take. */
+async function listen(text: string, pcm: Float32Array): Promise<number> {
+  const seconds = pcm.length / RATE;
+  if (seconds < 0.2) return 0;
+  const low = resample(pcm, RATE, 16000),
+    score = takeScore(text, await hear(low, 16000), seconds);
+  if (score >= GOOD || seconds > 29 || !hasModel('whisper')) return score;
+  const heard = await transcribe(low, 16000),
+    words = tokenize(text).length,
+    extra = Math.max(0, tokenize(heard).length / words - 1.2);
+  return Math.max(score, 1 - missingWords(text, heard).length / words - extra);
+}
 /** Speak passages several at a time, which is much faster than one by one. Each is listened to, and a bad take is redone. */
 export async function rehearse(all: Passage[], report: Report): Promise<void> {
   if (!hasActor()) throw new Error('The lifelike voices are not installed. Install them on the Setup page.');
-  const unique = new Map(all.map((q) => [fileFor(q), q]));
-  let todo = [...unique].filter(([f]) => !fs.existsSync(f)).map(([file, q]) => ({ ...q, file, score: -1 }));
+  const unique = new Map(all.map((q) => [takeFor(q), q]));
+  let todo = [...unique]
+    .filter(([f]) => !fs.existsSync(f))
+    .map(([file, q]) => ({ ...q, file, best: null as { pcm: Float32Array; score: number } | null }));
   if (!todo.length) return;
+  tidyTakes();
   fs.mkdirSync(path.dirname(todo[0].file), { recursive: true });
-  const total = todo.length;
+  const total = todo.length,
+    size = small ? 4 : 8;
   let ready = 0;
   const tell = () =>
     report({ stage: 'voice', message: `Narrating, ${ready} of ${total} passages`, percent: ready / total });
   tell();
-  for (let attempt = 0; attempt < TRIES && todo.length; attempt++) {
+  for (const last of [false, true]) {
     const again: typeof todo = [];
-    for (const group of groups(todo, small ? 4 : 8)) {
-      const takes = group.map((q) => ({ ...q, file: `${q.file}.${attempt}` }));
-      await speak(takes, 5 + attempt * 101);
-      for (const [i, q] of group.entries()) {
-        const pcm = read(takes[i].file),
-          score = takeScore(q.text, await hear(resample(pcm, RATE, 16000), 16000), pcm.length / RATE),
-          best = `${q.file}.best`;
-        if (score > q.score) {
-          fs.rmSync(best, { force: true });
-          fs.renameSync(takes[i].file, best);
-          q.score = score;
-        } else fs.rmSync(takes[i].file);
-        if (score < GOOD && attempt < TRIES - 1) again.push(q);
-        else {
-          fs.renameSync(best, q.file);
-          ready++;
-        }
+    for (const group of groups(todo, last ? size / RETAKES : size)) {
+      const drafts = group.flatMap((q) =>
+        Array.from({ length: last ? RETAKES : 1 }, (_, k) => ({ q, file: `${q.file}.${process.pid}.${k}` })),
+      );
+      await speak(
+        drafts.map(({ q: { voice, text, how }, file }) => ({ voice, text, how, file })),
+        (5 + Number(last) * 101 + group.reduce((n, q) => n + q.take, 0) * 1009) % 2 ** 31,
+      );
+      for (const { q, file } of drafts) {
+        const pcm = readTake(file);
+        fs.rmSync(file, { force: true });
+        if (q.best && q.best.score >= GOOD) continue;
+        const score = await listen(q.text, pcm);
+        if (!q.best || score > q.best.score) q.best = { pcm, score };
       }
+      for (const q of group)
+        if (last || q.best!.score >= GOOD) {
+          keepTake(q.file, q.best!.pcm);
+          ready++;
+        } else again.push(q);
       tell();
     }
     todo = again;
@@ -196,8 +214,6 @@ export async function rehearse(all: Passage[], report: Report): Promise<void> {
 }
 /** One passage, from the takes made by rehearse() when there is one. */
 export async function actorSpeech(q: Passage): Promise<{ pcm: Float32Array; rate: number }> {
-  if (!fs.existsSync(fileFor(q))) await rehearse([q], () => {});
-  return { pcm: read(fileFor(q)), rate: RATE };
+  if (!fs.existsSync(takeFor(q))) await rehearse([q], () => {});
+  return { pcm: readTake(takeFor(q)), rate: RATE };
 }
-/** The finished scene holds the sound now. */
-export const forgetPassage = (q: Passage) => fs.rmSync(fileFor(q), { force: true });
