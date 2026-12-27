@@ -585,3 +585,24 @@ test('a chart arrives shortly before its first bar instead of standing empty', (
   const d = resolveScene(s, Settings.parse({}), undefined, { index: 0, total: 1 }).diagrams[0];
   assert.ok(Math.abs(d.itemT[0] - 0.6 - d.t) < 1e-6);
 });
+
+test('an action of no length does not break the picture', () => {
+  const s = Scene.parse({
+    id: 's01',
+    lines: [{ text: 'one two three four five six' }],
+    characters: [{ id: 'a', cast: 'stix' }],
+    props: [{ id: 'p', type: 'box' }],
+    timeline: ['camera zoom', 'p shake', 'p spin', 'p grow', 'a jump'].map((q) => ({
+      at: '20%',
+      target: q.split(' ')[0],
+      do: q.split(' ')[1],
+      dur: 0,
+    })),
+  });
+  const R = resolveScene(s, Settings.parse({}), undefined, { index: 0, total: 1 });
+  for (const e of [...R.camera, ...R.props.p.events])
+    for (const t of [e.t, e.t + 0.01]) {
+      assert.ok(Object.values(cameraAt(R, t)).every(Number.isFinite));
+      assert.ok(Object.values(propState(R, 'p', t)).every((v) => typeof v !== 'number' || Number.isFinite(v)));
+    }
+});

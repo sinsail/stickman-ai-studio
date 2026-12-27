@@ -133,7 +133,8 @@ export const Action = z.object({
   amount: opt(z.number()),
   value: opt(z.number()),
   color: opt(z.string()),
-  dur: opt(z.number()),
+  /** Never zero: an action of no length would divide by it. */
+  dur: opt(z.number().transform((v) => Math.max(0.05, v))),
 });
 export type Action = z.infer<typeof Action>;
 

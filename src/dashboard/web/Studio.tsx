@@ -214,7 +214,7 @@ export const Studio: React.FC<{
           view={view}
           busy={busy}
           run={run}
-          meta={`${clock(video.seconds)} · ${scenes.length} scenes · ${tall ? 'vertical Short' : 'widescreen'} · ${p.status !== 'draft' && view.final && !view.final.current ? 'Changed since the last render' : STATUS[p.status]}`}
+          meta={`${clock(video.seconds)} · ${scenes.length} scenes · ${tall ? 'vertical Short' : 'widescreen'} · ${view.final && !view.final.current ? 'Changed since the last render' : STATUS[p.status]}`}
         />
         <FinishBar view={view} busy={busy} run={run} fail={fail} />
       </div>
