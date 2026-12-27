@@ -66,8 +66,14 @@ async function readPage(url: string): Promise<Source> {
 }
 export function htmlText(html: string) {
   const { document } = parseHTML(html);
-  const a = new Readability(document as unknown as Document).parse();
-  const text = tidy(a?.textContent ?? document.body?.textContent ?? '');
+  const a = new Readability(document as unknown as Document).parse(),
+    { body } = parseHTML(html).document;
+  for (const el of body?.querySelectorAll('script, style, noscript, svg, template, nav, header, footer') ?? [])
+    el.remove();
+  const article = tidy(a?.textContent ?? ''),
+    all = tidy(body?.textContent ?? '');
+  // The main article can be a short introduction to the real text, such as the transcript under a slide show.
+  const text = !article || (all.length > 5000 && all.length > article.length * 3) ? all : article;
   if (text.length < 200)
     throw new Error(
       'That page has almost no readable text (it may need a login or JavaScript). Save the text to a file and use --source.',

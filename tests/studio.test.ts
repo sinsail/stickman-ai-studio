@@ -56,6 +56,7 @@ const { claimsToBeExpert, rambling, lintScript, planFor } = await import('../src
 const { passages } = await import('../src/storytelling/guide');
 const { AGES, audienceNote } = await import('../src/storytelling/audience');
 const { reading, firstTest } = await import('../src/storytelling/results');
+const { htmlText } = await import('../src/research');
 const { onPage, relevant } = await import('../src/research/evidence');
 const { overlooked, weakScenes } = await import('../src/storytelling/review');
 const { ownerCheck, sourceTable } = await import('../src/storytelling/check');
@@ -337,6 +338,21 @@ test('a quote only counts when it is really on the page', () => {
   const long = `${'Nothing to see here. '.repeat(300)}The runners finished in 2014.${' More of nothing.'.repeat(300)}`;
   assert.match(relevant(long, ['Runners finished a race in 2014'], 2400), /runners finished in 2014/);
   assert.ok(relevant(long, ['x'], 2400).length < 2600);
+});
+test('the text under a slide show is read too, but not the menu of a normal article', () => {
+  const p = (n: number, t: string) => `<p>${`${t} `.repeat(n)}</p>`,
+    page = (main: string, rest: string) =>
+      htmlText(
+        `<html><head><title>T</title></head><body><nav>MENU</nav><article>${main}</article>${rest}</body></html>`,
+      ).text;
+  const intro = p(12, 'This talk is about plans, and about people who notice them.');
+  const slides = `<ol>${'<li>Slide text with M = 41.52 min.</li>'.repeat(300)}</ol><script>CODE</script>`;
+  assert.match(page(intro, slides), /41\.52/);
+  assert.doesNotMatch(page(intro, slides), /MENU|CODE/);
+  assert.doesNotMatch(
+    page(p(150, 'A long article about plans, and about people.'), '<ul><li>RELATED</li></ul>'),
+    /RELATED/,
+  );
 });
 test('nobody claims to be an expert, but experts may be mentioned', () => {
   const says = (text: string) =>

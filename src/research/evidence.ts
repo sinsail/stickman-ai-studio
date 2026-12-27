@@ -19,18 +19,15 @@ const KEEP = 14 * 24 * 3600_000;
 /** A web page as text. Kept for two weeks, because a script is often checked more than once. */
 export async function openPage(url: string): Promise<{ title: string; text: string } | null> {
   if (!/^https?:/.test(url)) return null;
-  const file = path.join(config.projects, '.pages', `${hash(url)}.json`),
+  const file = path.join(config.projects, '.pages', `${hash(['2', url])}.json`),
     age = Date.now() - (fs.statSync(file, { throwIfNoEntry: false })?.mtimeMs ?? 0);
   if (age < KEEP) return JSON.parse(fs.readFileSync(file, 'utf8'));
-  try {
-    const { title, text } = await readUrl(url);
-    // Shorter than this is an error message or a list of authors, not the page.
-    if (text.length < 400) return null;
-    writeJson(file, { title, text });
-    return { title, text };
-  } catch {
-    return null;
-  }
+  const page = await readUrl(url).catch(() => null);
+  // Shorter than this is an error message, a robot check or a list of authors, not the page.
+  if (!page || page.text.length < 400) return null;
+  const { title, text } = page;
+  writeJson(file, { title, text });
+  return { title, text };
 }
 export async function openPages(r: Research, input: Pick<ProjectInput, 'sourceFiles'>): Promise<Page[]> {
   const from = new Map<string, number[]>();
