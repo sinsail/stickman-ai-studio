@@ -435,6 +435,63 @@ export interface Cam {
   sy: number;
   rot: number;
 }
+type Framing = { cx: number; cy: number; z: number };
+const framings = new WeakMap<ResolvedScene, Map<number, Framing>>();
+/**
+ * A zoom aims at one thing and can slice the face of whoever stands next to it. This looks for a framing close to the
+ * planned one, a little to the side or slightly wider, in which every head is either fully in the picture or fully out.
+ */
+function faceSafe(R: ResolvedScene, n: number, from: number, plan: Framing, target?: string): Framing {
+  let known = framings.get(R);
+  if (!known) framings.set(R, (known = new Map()));
+  const done = known.get(n);
+  if (done) return done;
+  const { W, H } = R.stage,
+    until = Math.min(R.duration, R.camera.slice(n + 1).find((e) => e.do !== 'shake')?.t ?? R.duration),
+    heads = Object.keys(R.chars).flatMap((id) =>
+      [0, 0.5, 1].flatMap((k) => {
+        const s = charState(R, id, from + Math.max(0, until - from) * k);
+        if (!s.visible) return [];
+        const h = jointPos(s, 'head'),
+          r = s.sk.headR * s.scale;
+        return [{ x: h.x, top: h.y - r * 1.75, bottom: h.y + r * 1.1, r: r * 1.15, main: id === target }];
+      }),
+    );
+  const cost = (c: Framing) => {
+    const hw = W / 2 / (c.z * 1.032),
+      hh = H / 2 / (c.z * 1.032),
+      cx = clamp(c.cx, hw, W - hw),
+      cy = clamp(c.cy, hh, H - hh);
+    let cut = 0;
+    for (const h of heads) {
+      const across = clamp((Math.min(h.x + h.r, cx + hw) - Math.max(h.x - h.r, cx - hw)) / (2 * h.r)),
+        down = clamp((Math.min(h.bottom, cy + hh) - Math.max(h.top, cy - hh)) / (h.bottom - h.top));
+      // Beside the picture is fine. Half a face is not, and neither is a body whose head is above the edge.
+      cut += h.main ? (1 - across * down) * 4 : Math.min(across, 1 - across) * 2 + across * (1 - down) * 1.6;
+    }
+    return (
+      (cut / 3) * 2 +
+      Math.hypot((cx - plan.cx) * plan.z, ((cy - plan.cy) * plan.z * W) / H) / W +
+      ((plan.z - c.z) / Math.max(0.2, plan.z - 1)) * 0.55
+    );
+  };
+  let best = plan,
+    least = cost(plan);
+  if (heads.length)
+    for (let z = 0; z <= 5; z++)
+      for (let x = -4; x <= 4; x++)
+        for (let y = -4; y <= 4; y++) {
+          const zoom = lerp(plan.z, 1 + (plan.z - 1) * 0.25, z / 5),
+            c = { cx: plan.cx + ((x / 4) * 0.24 * W) / zoom, cy: plan.cy + ((y / 4) * 0.24 * H) / zoom, z: zoom },
+            q = cost(c);
+          if (q < least - 1e-6) {
+            least = q;
+            best = c;
+          }
+        }
+  known.set(n, best);
+  return best;
+}
 export function cameraAt(R: ResolvedScene, t: number): Cam {
   const { W, H } = R.stage;
   const home = { cx: W / 2, cy: H / 2, z: 1 };
@@ -442,7 +499,7 @@ export function cameraAt(R: ResolvedScene, t: number): Cam {
     sx = 0,
     sy = 0,
     rot = 0;
-  for (const e of R.camera) {
+  for (const [n, e] of R.camera.entries()) {
     if (e.t > t) break;
     const u = t - e.t,
       instant = e.t < 0.05 && e.do !== 'reset' && e.do !== 'shake' && e.do !== 'punch';
@@ -471,6 +528,13 @@ export function cameraAt(R: ResolvedScene, t: number): Cam {
       );
       const isChar = e.to !== undefined && R.chars[String(e.to)];
       goal = { cx: at?.x ?? c.cx, cy: (at?.y ?? c.cy) + (isChar ? R.stage.charH * 0.2 : 0), z };
+      if (e.do !== 'follow') {
+        const end = e.to !== undefined ? pointOf(R, String(e.to), e.t + dur) : null;
+        // Planned for where things are once the move has ended, so the framing does not change on the way.
+        const plan = end ? { cx: end.x, cy: end.y + (isChar ? R.stage.charH * 0.2 : 0), z } : goal;
+        const safe = faceSafe(R, n, e.t + dur, plan, isChar ? String(e.to) : undefined);
+        goal = { cx: goal.cx + safe.cx - plan.cx, cy: goal.cy + safe.cy - plan.cy, z: safe.z };
+      }
     }
     c = { cx: lerp(c.cx, goal.cx, q), cy: lerp(c.cy, goal.cy, q), z: lerp(c.z, goal.z, q) };
   }

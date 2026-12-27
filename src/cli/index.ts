@@ -121,7 +121,10 @@ const say = (s = '') => {
   console.log(s);
 };
 const project = () => loadProject(currentProjectId(o.project));
-const clock = (s: number) => `${Math.floor(s / 60)}:${String(Math.round(s % 60)).padStart(2, '0')}`;
+const clock = (t: number) => {
+  const s = Math.round(t);
+  return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+};
 const seconds = (d?: string) => {
   if (!d) return undefined;
   const m = d.trim().match(/^(\d+(?:\.\d+)?)\s*(s|sec|seconds?|m|mins?|minutes?)?$/i);
@@ -424,6 +427,7 @@ async function main() {
         for (const k of Object.keys(p.voices))
           if ((!id || k === id) && p.voices[k].provider === 'recording') delete p.voices[k];
         await ensureVoices(p, report);
+        p.status = 'draft';
         commitProject(p, 'Back to the generated voice');
         return say('Using the generated voice again.');
       }

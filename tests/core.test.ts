@@ -522,3 +522,66 @@ test('a transcript is compared with the script by sound, not by exact spelling',
   assert.deepEqual(missingWords('His shoes are still in the box.', 'his shoes are still in the box'), []);
   assert.deepEqual(missingWords('The colour is bright.', 'the color is'), ['bright']);
 });
+
+test('unusable answers are forgotten, so a resumed video asks again', async () => {
+  const { withJob } = await import('../src/core/job');
+  const { askJson, UnusableReply, resetBrain } = await import('../src/scriptwriter/llm');
+  const { config } = await import('../src/core/config');
+  const { z } = await import('zod');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'studio-replies-')),
+    bin = path.join(dir, 'claude.mjs'),
+    kept = path.join(dir, 'replies'),
+    before = { ...config.llm };
+  fs.writeFileSync(
+    bin,
+    `#!/usr/bin/env node\nif (process.argv.includes('--version')) process.exit(0);\nprocess.stdin.resume().on('end', () => console.log(JSON.stringify({ result: process.env.FAKE_REPLY })));\n`,
+    { mode: 0o755 },
+  );
+  if (process.platform === 'win32') return fs.rmSync(dir, { recursive: true, force: true });
+  Object.assign(config.llm, { provider: 'claude-code', claudeBin: bin });
+  resetBrain();
+  const question = () =>
+    withJob({ replies: kept }, () => askJson(z.object({ n: z.number() }), { system: 's', prompt: 'p' }));
+  try {
+    process.env.FAKE_REPLY = 'no idea';
+    await assert.rejects(question(), UnusableReply);
+    assert.deepEqual(fs.readdirSync(kept), []);
+    process.env.FAKE_REPLY = '{"n": 3}';
+    assert.equal((await question()).n, 3);
+    process.env.FAKE_REPLY = 'not asked again';
+    assert.equal((await question()).n, 3);
+  } finally {
+    delete process.env.FAKE_REPLY;
+    Object.assign(config.llm, before);
+    resetBrain();
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+test('a zoom never leaves half a face in the picture when a small shift avoids it', () => {
+  const s = Scene.parse({
+    id: 's01',
+    lines: [{ text: 'one two three four five six seven eight nine ten' }],
+    characters: [
+      { id: 'a', cast: 'stix', x: 50 },
+      { id: 'b', cast: 'stix', x: 78 },
+    ],
+    timeline: [{ at: '10%', target: 'camera', do: 'zoom', to: 'a', amount: 1.5 }],
+  });
+  const R = resolveScene(s, Settings.parse({}), undefined, { index: 0, total: 1 }),
+    t = R.duration - 0.2,
+    cam = cameraAt(R, t),
+    b = charState(R, 'b', t),
+    r = b.sk.headR * b.scale,
+    edge = cam.cx + R.stage.W / 2 / cam.z;
+  assert.ok(cam.z > 1.05, 'it still zooms');
+  assert.ok(edge >= b.x + r * 0.9 || edge <= b.x - r * 0.9, `the edge at ${edge} cuts the face at ${b.x}`);
+});
+test('a chart arrives shortly before its first bar instead of standing empty', () => {
+  const s = Scene.parse({
+    id: 's01',
+    lines: [{ text: 'one two three four five six seven eight nine ten' }],
+    diagrams: [{ id: 'd', type: 'bars', enter: '0%', items: [{ label: 'x', value: 3, at: '80%' }] }],
+  });
+  const d = resolveScene(s, Settings.parse({}), undefined, { index: 0, total: 1 }).diagrams[0];
+  assert.ok(Math.abs(d.itemT[0] - 0.6 - d.t) < 1e-6);
+});

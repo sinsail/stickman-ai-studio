@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
 import { config } from '../core/config';
+import { withJob } from '../core/job';
 import type { Report } from '../core/progress';
 import { ProjectInput, Research, Settings } from '../core/schema';
 import { writeJson } from '../core/store';
@@ -46,7 +47,17 @@ export function pitchProblems(v: z.infer<typeof Reply>) {
   if (sameStart(v.titles) > 2) out.push('More than two titles start with the same words. Vary the pattern.');
   return out;
 }
+/** Research that was finished before a pitch failed. For a day, asking for the same pitch again reads it back. */
+const keptReplies = () => path.join(config.projects, '.pitch-replies');
 export async function makePitch(rawInput: unknown, rawSettings: unknown, report: Report): Promise<Pitch> {
+  const replies = keptReplies(),
+    drop = () => fs.rmSync(replies, { recursive: true, force: true });
+  if (fs.existsSync(replies) && Date.now() - fs.statSync(replies).mtimeMs > 86_400_000) drop();
+  const pitch = await withJob({ replies }, () => plan(rawInput, rawSettings, report));
+  drop();
+  return pitch;
+}
+async function plan(rawInput: unknown, rawSettings: unknown, report: Report): Promise<Pitch> {
   const input = ProjectInput.parse(rawInput),
     settings = Settings.parse(rawSettings);
   if (!input.topic && !input.url && !input.sourceFiles.length)

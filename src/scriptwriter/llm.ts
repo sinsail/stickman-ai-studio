@@ -150,11 +150,14 @@ function viaCli(a: Ask): Promise<string> {
     c.stdin.end(a.prompt);
   }).finally(() => fs.rmSync(dir, { recursive: true, force: true }));
 }
+const replyFile = (a: Ask) => {
+  const { replies } = jobContext();
+  return replies && path.join(replies, `${hash([a.system, a.prompt, a.web ?? false, a.effort ?? ''])}.txt`);
+};
 /** Ask Claude. Inside a resumable job, an answer that already arrived is read back instead of being asked for again. */
 export async function ask(a: Ask): Promise<string> {
   checkCancelled();
-  const { replies } = jobContext(),
-    file = replies && path.join(replies, `${hash([a.system, a.prompt, a.web ?? false, a.effort ?? ''])}.txt`);
+  const file = replyFile(a);
   if (file && fs.existsSync(file)) return fs.readFileSync(file, 'utf8');
   const reply = await (brain() === 'anthropic' ? viaApi(a) : viaCli(a));
   if (file) {
@@ -198,8 +201,11 @@ export async function askJson<S extends z.ZodTypeAny>(
   let prompt = `${a.prompt}\n\nReply with one JSON object and nothing else.`,
     fallback: z.infer<S> | undefined,
     last = '';
+  const asked: Ask[] = [];
   for (let i = 0; i < 3; i++) {
-    const reply = await ask({ ...a, prompt, web: a.web && i === 0 });
+    const q = { ...a, prompt, web: a.web && i === 0 };
+    asked.push(q);
+    const reply = await ask(q);
     let problems: string[] = [];
     try {
       const r = schema.safeParse(extractJson(reply));
@@ -216,5 +222,10 @@ export async function askJson<S extends z.ZodTypeAny>(
     prompt = `${a.prompt}\n\nYour previous reply was:\n<previous>\n${reply}\n</previous>\n\nFix these problems and send the full corrected JSON object, nothing else:\n- ${problems.join('\n- ')}`;
   }
   if (fallback) return fallback;
+  // Kept answers would fail in the same way each time the video is resumed.
+  for (const q of asked) {
+    const file = replyFile(q);
+    if (file) fs.rmSync(file, { force: true });
+  }
   throw new UnusableReply(`Claude's reply could not be used: ${last}`);
 }

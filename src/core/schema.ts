@@ -293,7 +293,8 @@ export type VoiceTake = z.infer<typeof VoiceTake>;
 
 export const ProjectInput = z.object({
   topic: z.string().default(''),
-  url: opt(z.string()),
+  /** "example.com/article" works as well as the full address. */
+  url: opt(z.string().transform((u) => (/^[a-z]+:/i.test(u) || !u ? u : `https://${u}`))),
   sourceFiles: z.array(z.string()).default([]),
   age: z.enum(AGE_IDS).default('everyone'),
   audience: z.string().default('curious beginners'),

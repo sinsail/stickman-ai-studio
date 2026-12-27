@@ -55,10 +55,12 @@ async function pdfText(b: Buffer) {
   const { extractText } = await import('unpdf');
   return tidy((await extractText(new Uint8Array(b), { mergePages: true })).text);
 }
+/** An uploaded file carries the time it arrived in front of its name. */
+const nameOf = (file: string) => path.basename(file).replace(/^\d{13}-/, '');
 export async function readFile(file: string): Promise<Source> {
   const ext = path.extname(file).toLowerCase(),
     b = fs.readFileSync(file),
-    title = path.basename(file).replace(/^\d{13}-/, '');
+    title = nameOf(file);
   let text: string;
   if (ext === '.pdf') text = await pdfText(b);
   else if (ext === '.docx') text = (await (await import('mammoth')).default.extractRawText({ buffer: b })).value;
@@ -88,7 +90,7 @@ export async function research(input: ProjectInput, report: Report): Promise<{ d
     sources.push(await readUrl(input.url));
   }
   for (const f of input.sourceFiles) {
-    report({ stage: 'research', message: `Reading ${path.basename(f)}` });
+    report({ stage: 'research', message: `Reading ${nameOf(f)}` });
     sources.push(await readFile(f));
   }
   if (brain() === 'offline')

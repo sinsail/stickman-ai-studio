@@ -10,14 +10,16 @@ const ChannelForm: React.FC<{ saved: Channel; busy: boolean; save: (c: Channel) 
   save,
 }) => {
   const [c, setC] = useState(saved);
-  useEffect(() => setC(saved), [saved]);
+  const now = JSON.stringify(saved);
+  // Compared by content: saving the rules must not wipe what is being typed here.
+  useEffect(() => setC(JSON.parse(now)), [now]);
   const field = (k: keyof Channel, label: string, hint: string) => (
     <label>
       {label}
       <input value={c[k]} placeholder={hint} onChange={(e) => setC({ ...c, [k]: e.target.value })} />
     </label>
   );
-  const changed = JSON.stringify(c) !== JSON.stringify(saved);
+  const changed = JSON.stringify(c) !== now;
   return (
     <form
       className="channel"

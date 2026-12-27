@@ -55,6 +55,8 @@ export async function linkWorks(url: string) {
     void r.body?.cancel();
     return r.status !== 404 && r.status !== 410;
   } catch (e) {
-    return (e as Error).name === 'TimeoutError';
+    // An address that does not exist is gone. A slow or broken connection says nothing about the page.
+    const code = (e as { cause?: { code?: string } }).cause?.code;
+    return URL.canParse(url) && code !== 'ENOTFOUND';
   }
 }

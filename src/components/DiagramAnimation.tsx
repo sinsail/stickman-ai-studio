@@ -110,6 +110,8 @@ const fmt = (v: number) =>
         : Number.isInteger(v)
           ? String(v)
           : v.toFixed(1);
+/** "30%" and "3x", but "30 min". */
+const suffix = (unit: string) => (/^[a-z]{2}/i.test(unit) ? ` ${unit}` : unit);
 const count = (target: number, k: number) => fmt(Number.isInteger(target) ? Math.round(target * k) : target * k);
 const Icon: React.FC<{ type?: string; s: number; t: number; c?: string }> = ({ type, s, t, c }) =>
   type && drawable(type) && type !== 'custom' ? (
@@ -155,14 +157,16 @@ const KINDS: Record<string, (c: Ctx) => React.ReactNode> = {
     const max = Math.max(1e-9, ...items.map((i) => i.value ?? 0)),
       n = items.length,
       gap = b.w / n,
-      bw = Math.min(150, gap * 0.62),
-      base = b.h - f * 1.9;
+      bw = Math.min(190, gap * 0.62),
+      // Few bars leave room for words that can be read on a phone.
+      size = f * (n <= 3 ? 1.3 : n <= 5 ? 1.1 : 0.9),
+      base = b.h - size * 2.3;
     return (
       <>
         <path d={`M-6 ${base}h${b.w + 12}`} {...st} />
         {items.map((it, i) => {
           const g = ease.back(it.k, 1.1),
-            h = Math.max(6, ((it.value ?? 0) / max) * (base - f * 1.5) * g),
+            h = Math.max(6, ((it.value ?? 0) / max) * (base - size * 1.9) * g),
             x = gap * (i + 0.5);
           return (
             it.k > 0 && (
@@ -176,8 +180,14 @@ const KINDS: Record<string, (c: Ctx) => React.ReactNode> = {
                   fill={it.c}
                   {...st}
                 />
-                <T s={count(it.value ?? 0, clamp(it.k)) + unit} x={x} y={base - h - f * 0.62} w={gap} size={f * 1.12} />
-                <T s={it.label} x={x} y={base + f * 0.95} w={gap * 0.94} size={f * 0.8} font={HAND} />
+                <T
+                  s={count(it.value ?? 0, clamp(it.k)) + suffix(unit)}
+                  x={x}
+                  y={base - h - size * 0.72}
+                  w={gap}
+                  size={size * 1.15}
+                />
+                <T s={it.label} x={x} y={base + size * 1.2} w={gap * 0.94} size={size} />
               </g>
             )
           );
@@ -190,7 +200,7 @@ const KINDS: Record<string, (c: Ctx) => React.ReactNode> = {
       max = Math.max(...vs, 1e-9),
       min = Math.min(0, ...vs),
       n = items.length,
-      base = b.h - f * 1.8;
+      base = b.h - f * 2.1;
     const pt = (i: number) => ({
       x: 40 + (i / Math.max(1, n - 1)) * (b.w - 100),
       y: base - ((vs[i] - min) / (max - min || 1)) * (base - f * 1.7),
@@ -214,9 +224,16 @@ const KINDS: Record<string, (c: Ctx) => React.ReactNode> = {
             it.k > 0.6 && (
               <g key={i}>
                 <circle cx={pt(i).x} cy={pt(i).y} r={11 + it.hot * 6} fill="#fff" {...st} />
-                <T s={it.label} x={pt(i).x} y={base + f * 0.9} w={b.w / n} size={f * 0.76} font={HAND} />
+                <T s={it.label} x={pt(i).x} y={base + f} w={b.w / n} size={f * (n <= 5 ? 1.05 : 0.85)} />
                 {(i === n - 1 || it.hot > 0 || n < 6) && (
-                  <T s={fmt(vs[i]) + unit} x={pt(i).x} y={pt(i).y - f * 0.95} w={b.w / n} size={f * 0.95} halo />
+                  <T
+                    s={fmt(vs[i]) + suffix(unit)}
+                    x={pt(i).x}
+                    y={pt(i).y - f * 0.95}
+                    w={b.w / n}
+                    size={f * 0.95}
+                    halo
+                  />
                 )}
               </g>
             ),
@@ -274,7 +291,7 @@ const KINDS: Record<string, (c: Ctx) => React.ReactNode> = {
               >
                 <rect x={0} y={-f * 0.45} width={f * 0.9} height={f * 0.9} rx={7} fill={it.c} {...st} />
                 <T
-                  s={`${it.label}${it.value !== undefined ? `  ${fmt(it.value)}${unit}` : ''}`}
+                  s={`${it.label}${it.value !== undefined ? `  ${fmt(it.value)}${suffix(unit)}` : ''}`}
                   x={f * 1.35}
                   y={0}
                   w={portrait ? b.w - 140 : b.w - 2 * R - 140}
@@ -714,7 +731,7 @@ const KINDS: Record<string, (c: Ctx) => React.ReactNode> = {
       s = Math.min(b.w / 5, b.h * 0.48, 300);
     return (
       <g transform={`translate(${b.w / 2} ${b.h / 2}) scale(${0.8 + 0.2 * ease.back(it.k)})`}>
-        <T s={count(it.value ?? 0, k) + unit} x={0} y={-f} w={b.w} size={s} fill={it.c} halo maxLines={1} />
+        <T s={count(it.value ?? 0, k) + suffix(unit)} x={0} y={-f} w={b.w} size={s} fill={it.c} halo maxLines={1} />
         <T s={it.label} x={0} y={s * 0.62} w={b.w * 0.9} size={f * 1.5} />
       </g>
     );

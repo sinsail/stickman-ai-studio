@@ -26,6 +26,8 @@ interface Shared {
   fail: (e: unknown) => void;
   open: (id: string) => void;
 }
+/** What was typed, kept while the studio works, so a failed or dropped pitch does not cost it. */
+let typed: Record<string, string> | null = null;
 const NewVideo: React.FC<Shared & { ideas: IdeaList | null }> = ({ status, busy, fail, open, ideas }) => {
   const [f, setF] = useState({
       topic: '',
@@ -40,6 +42,7 @@ const NewVideo: React.FC<Shared & { ideas: IdeaList | null }> = ({ status, busy,
       style: 'classic',
       narrator: status.lifelike.installed ? status.lifelike.voices[0] : '',
       render: 'true',
+      ...typed,
     }),
     [picked, setPicked] = useState(0),
     files = useRef<HTMLInputElement>(null),
@@ -49,6 +52,7 @@ const NewVideo: React.FC<Shared & { ideas: IdeaList | null }> = ({ status, busy,
   const type = (k: keyof typeof f) => (e: { target: { value: string } }) => set(k)(e.target.value);
   const submit = (e: React.FormEvent) => {
     e.preventDefault();
+    typed = f;
     const d = new FormData();
     for (const [k, v] of Object.entries(f)) d.append(k, v.trim());
     for (const x of files.current?.files ?? []) d.append('files', x);
@@ -245,7 +249,10 @@ export const Home: React.FC<
                 <button
                   className="link"
                   disabled={busy}
-                  onClick={() => api(`/api/drafts/${d.id}`, undefined, 'DELETE').then(reload, fail)}
+                  onClick={() =>
+                    confirm('Throw this unfinished video away? What Claude already wrote for it is lost.') &&
+                    api(`/api/drafts/${d.id}`, undefined, 'DELETE').then(reload, fail)
+                  }
                 >
                   Discard
                 </button>
@@ -259,7 +266,7 @@ export const Home: React.FC<
         </section>
       )}
       {pitch ? (
-        <PitchPanel key={pitch.at} {...{ pitch, busy, fail, reload }} />
+        <PitchPanel key={pitch.at} {...{ pitch, busy, fail, reload }} built={() => (typed = null)} />
       ) : (
         <NewVideo {...shared} ideas={ideas} />
       )}

@@ -512,7 +512,7 @@ a {
   gap: 12px;
   flex-wrap: wrap;
 }
-.between output {
+label .between > span {
   font-weight: 500;
   color: var(--mute);
   font-variant-numeric: tabular-nums;

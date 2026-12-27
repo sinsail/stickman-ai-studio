@@ -8,7 +8,8 @@ export const PitchPanel: React.FC<{
   busy: boolean;
   fail: (e: unknown) => void;
   reload: () => void;
-}> = ({ pitch, busy, fail, reload }) => {
+  built: () => void;
+}> = ({ pitch, busy, fail, reload, built }) => {
   const [angle, setAngle] = useState(pitch.best),
     [title, setTitle] = useState(pitch.titles[0]),
     [own, setOwn] = useState(''),
@@ -16,7 +17,7 @@ export const PitchPanel: React.FC<{
     best = angle === pitch.best;
   const build = (e: React.FormEvent) => {
     e.preventDefault();
-    api('/api/pitch/build', { angle, title: own.trim() || (best ? title : ''), render }).catch(fail);
+    api('/api/pitch/build', { angle, title: own.trim() || (best ? title : ''), render }).then(built, fail);
   };
   return (
     <form className="new pitch" onSubmit={build}>

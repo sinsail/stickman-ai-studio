@@ -348,9 +348,11 @@ export function resolveScene(
       (it, i) => (prev = Math.max(prev, it.at ? at(it.at, prev + 0.4) : t + 0.25 + (span * i) / Math.max(1, n))),
     );
     const hide = events.find((e) => e.target === def.id && e.do === 'hide');
+    // An empty board says nothing: it arrives just before its first item, or when somebody turns to it.
+    const used = events.filter((e) => e.t >= t && (e.target === def.id || e.to === def.id)).map((e) => e.t);
     return {
       def,
-      t,
+      t: Math.max(t, Math.min(...itemT.map((q) => q - 0.6), ...used)),
       until: Math.min(until, hide?.t ?? Infinity),
       itemT,
       events: events.filter((e) => e.target === def.id),
