@@ -3,6 +3,7 @@ import type { Project } from '../../core/schema';
 import type { IdeaList } from '../../research/ideas';
 import type { Pitch as FullPitch } from '../../research/pitch';
 import type { Channel } from '../../storytelling/channel';
+import type { ScriptNotes } from '../../storytelling/review';
 import type { firstTest, ResultRow } from '../../storytelling/results';
 
 export interface Check {
@@ -72,6 +73,7 @@ export interface View {
   thumbs: string[];
   youtube: { title: string; altTitles: string[]; description: string; tags: string[]; forKids: boolean };
   ownerCheck: string[];
+  review: ScriptNotes | null;
   ownMusic: boolean;
 }
 export type { Channel, IdeaList, ResultRow };

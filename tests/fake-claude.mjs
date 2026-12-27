@@ -15,21 +15,29 @@ const kind = /edit supervisor/.test(system)
   ? 'edit'
   : /You pitch videos/.test(system)
     ? 'pitch'
-    : /the last reader/.test(system)
-      ? 'check'
-      : /topic scout/.test(system)
-        ? 'ideas'
-        : /ghostwriter/.test(system)
-          ? 'voice'
-          : /titles, descriptions and tags/.test(system)
-            ? 'packaging'
-            : /research lead/.test(system)
-              ? 'research'
-              : /Direct these scenes/.test(prompt)
-                ? 'scenes'
-                : /Design 3 thumbnails/.test(prompt)
-                  ? 'thumbnails'
-                  : 'script';
+    : /You are the fact checker/.test(system)
+      ? /search the web/.test(system)
+        ? 'lookup'
+        : 'facts'
+      : /You are a viewer/.test(system)
+        ? 'viewer'
+        : /the script doctor/.test(system)
+          ? 'doctor'
+          : /the last reader/.test(system)
+            ? 'check'
+            : /topic scout/.test(system)
+              ? 'ideas'
+              : /ghostwriter/.test(system)
+                ? 'voice'
+                : /titles, descriptions and tags/.test(system)
+                  ? 'packaging'
+                  : /research lead/.test(system)
+                    ? 'research'
+                    : /Direct these scenes/.test(prompt)
+                      ? 'scenes'
+                      : /Design 3 thumbnails/.test(prompt)
+                        ? 'thumbnails'
+                        : 'script';
 fs.writeFileSync(`${control}/last-${kind}.txt`, `${system}\n=====\n${prompt}`);
 fs.appendFileSync(`${control}/calls.txt`, `${kind}\n`);
 if (fs.existsSync(`${control}/hang-${kind}`)) await new Promise((r) => setTimeout(r, 60_000));
@@ -86,6 +94,75 @@ if (kind === 'check')
         claims: [],
       },
     ],
+  });
+// The page says it guesses. The date is invented, and so is one of the quotes.
+const script = () => prompt.slice(prompt.indexOf('\nSCRIPT\n')),
+  figures = [...script().matchAll(/^(\d+)\. (.*)$/gm)].flatMap(([, n, text]) =>
+    /FALSE/.test(text)
+      ? [{ scene: Number(n), says: text, verdict: 'wrong', page: 'P1', note: 'The page says no such thing.' }]
+      : [],
+  );
+if (kind === 'facts')
+  reply({
+    statements: [
+      {
+        scene: 1,
+        says: 'It sounds calm when it is wrong.',
+        verdict: 'supported',
+        page: 'P1',
+        quote: 'confidently giving wrong answers instead of acknowledging',
+      },
+      {
+        scene: 3,
+        says: 'It did not look it up.',
+        verdict: 'supported',
+        page: 'P1',
+        quote: 'these words are nowhere on that page at all',
+      },
+      { scene: 4, says: 'Machines play a game.', verdict: 'common' },
+      ...figures,
+    ],
+  });
+if (kind === 'lookup')
+  reply({
+    results: [
+      {
+        n: 1,
+        verdict: 'supported',
+        url: 'https://proof.test/a',
+        quote: 'The model does not look anything up, it predicts',
+      },
+    ],
+  });
+if (kind === 'viewer') {
+  const scenes = [...prompt.matchAll(/^(\d+)\. (.*)$/gm)].map(([, n, text]) => ({
+    n: Number(n),
+    pull: /DULL/.test(text) ? 2 : 4,
+    why: /DULL/.test(text) ? 'My mind drifts.' : 'I want to know.',
+    lost: '',
+  }));
+  reply({ scenes, takeaway: 'It guesses.', answered: true });
+}
+if (kind === 'doctor')
+  reply({
+    fixes: prompt
+      .match(/Rewrite scenes ([\d, ]+)\./)[1]
+      .split(', ')
+      .map(Number)
+      .map((scene, i) => ({
+        scene,
+        // The second rewrite is as dull as before, so it must not be kept.
+        lines: [
+          {
+            speaker: 'narrator',
+            text: i
+              ? 'Another DULL line about how the machine picks its next word, and nothing else.'
+              : 'The machine picks a word, then bets on the next one, and it never checks the score.',
+          },
+        ],
+        claims: [],
+        visual: 'A robot throws dice.',
+      })),
   });
 if (kind === 'packaging')
   reply({

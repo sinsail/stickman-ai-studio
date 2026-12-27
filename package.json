@@ -20,6 +20,7 @@
     "render": "tsx src/cli/index.ts render",
     "thumbnail": "tsx src/cli/index.ts thumbnail",
     "voice": "tsx src/cli/index.ts voice",
+    "review": "tsx src/cli/index.ts review",
     "qc": "tsx src/cli/index.ts qc",
     "approve": "tsx src/cli/index.ts approve",
     "undo": "tsx src/cli/index.ts undo",

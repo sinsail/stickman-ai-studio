@@ -5,7 +5,7 @@ import { config, p as root } from './core/config';
 import { withJob } from './core/job';
 import { PROP_TYPES } from './core/catalog';
 import type { Report } from './core/progress';
-import { DIMENSIONS, Project, ProjectInput, Settings, ThumbnailDef, type Research } from './core/schema';
+import { DIMENSIONS, Project, ProjectInput, Research, Settings, ThumbnailDef, type Review } from './core/schema';
 import { commitProject, newId, projectDir, saveProject, writeJson } from './core/store';
 import { resolveVideo } from './animation-engine/resolve';
 import { checkProject } from './quality';
@@ -19,6 +19,7 @@ import { draftFromText } from './scriptwriter/offline';
 import { chosen, dropPitch, lastPitch } from './research/pitch';
 import { readChannel } from './storytelling/channel';
 import { finalCheck, ownerCheck, sourceTable, type CheckResult } from './storytelling/check';
+import { currentReview, reviewScript } from './storytelling/review';
 import { APPROACHES } from './storytelling/formats';
 import { writePackaging, type Packaging } from './storytelling/packaging';
 import { youtubeDetails } from './storytelling/youtube';
@@ -180,7 +181,22 @@ async function build(
         message: 'The final checklist could not be done. Read the script yourself.',
       });
     }
-  const words = script.scenes.map((s, i) => ({ ...s, id: sceneId(i) })),
+  script.scenes = script.scenes.map((s, i) => ({ ...s, id: sceneId(i) }));
+  let review: Review | undefined;
+  if (brain() !== 'offline')
+    try {
+      const o = await reviewScript({ script, research: r.data, input, format: settings.format }, report);
+      ({ script, review } = o);
+      r.data = o.research;
+    } catch (e) {
+      if (!(e instanceof UnusableReply)) throw e;
+      report({
+        stage: 'facts',
+        level: 'warn',
+        message: 'The script could not be compared with its sources. Open Checks and try again.',
+      });
+    }
+  const words = script.scenes,
     { scenes: _s, ...meta } = script;
   void _s;
   report({ stage: 'script', level: 'done', message: `"${script.title}", ${words.length} scenes` });
@@ -222,12 +238,31 @@ async function build(
     thumbnails,
     host: readChannel().host,
     checks,
+    review,
     shorts,
   });
   await fitDuration(p, report);
   writeScriptDoc(p);
   commitProject(p, 'Original version');
   return p;
+}
+/** Read the script of a finished video against its sources and as a viewer. Only the notes are saved, nothing is changed. */
+export async function reviewProject(p: Project, report: Report) {
+  if (brain() === 'offline') throw new Error('Checking the script needs Claude (Claude Code or an API key).');
+  const { review } = await reviewScript(
+    {
+      script: { ...p.script, scenes: p.scenes },
+      research: p.research ?? Research.parse({}),
+      input: p.input,
+      format: p.settings.format,
+    },
+    report,
+    { rounds: 0 },
+  );
+  p.review = review;
+  saveProject(p);
+  writeScriptDoc(p);
+  return review;
 }
 const narrationOf = (scenes: Pick<Project['scenes'][number], 'lines'>[]) =>
   scenes
@@ -366,6 +401,7 @@ export function writeScriptDoc(p: Project) {
       const s = Math.round(v.starts[i] / p.settings.fps);
       return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
     },
+    review = currentReview(p),
     q = p.input.question || p.research?.coreQuestion || '';
   const md = [
     `# ${c.title}`,
@@ -390,6 +426,13 @@ export function writeScriptDoc(p: Project) {
     `## 9. Owner check\n${ownerCheck(p)
       .map((x) => `- [ ] ${x}`)
       .join('\n')}`,
+    review?.facts.length &&
+      `### Fact check\n| Scene | Statement | Result | Words in the source | Link |\n|---|---|---|---|---|\n${review.facts
+        .map(
+          (x) =>
+            `| ${p.scenes.findIndex((s) => s.id === x.scene) + 1} | ${cell(x.says)} | ${{ confirmed: 'Confirmed', unproven: 'Not proven', common: 'Common knowledge', problem: '**Wrong or too strong**' }[x.state]}${x.note ? `. ${cell(x.note)}` : ''} | ${cell(x.quote)} | ${cell(x.link)} |`,
+        )
+        .join('\n')}`,
     p.checks.length &&
       `### Final checklist\n${p.checks.map((x) => `- ${{ pass: 'Passed', fixed: 'Fixed', look: 'Look at this' }[x.state]}: ${x.name}${x.note ? `. ${x.note}` : ''}`).join('\n')}`,
   ];

@@ -71,7 +71,7 @@ export function wordsBeforeAnswer(s: Pick<ScriptDraft, 'scenes'>) {
   return i < 0 ? 1 : countWords({ scenes: s.scenes.slice(0, i) }) / Math.max(1, countWords(s));
 }
 const EXPERT =
-  /\b(i am|i'?m|as) (a|an|your) ((licensed|trained|clinical|certified|real) )?(doctor|physician|therapist|psychologist|psychiatrist|scientist|neuroscientist|nutritionist|lawyer|expert)\b/i;
+  /(?:\bi am|\bi'?m|\b(?:speaking|talking) as|(?:^|[.!?,]\s+)as) (a|an|your) ((licensed|trained|clinical|certified|real) )?(doctor|physician|therapist|psychologist|psychiatrist|scientist|neuroscientist|nutritionist|lawyer|expert)\b/i;
 export const claimsToBeExpert = (scenes: Pick<ScriptScene, 'lines'>[]) =>
   scenes
     .flatMap((s) => s.lines.map((l) => l.text.match(EXPERT)?.[0]))

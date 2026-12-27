@@ -19,7 +19,30 @@ const tidy = (s: string) =>
     .replace(/\n\s*\n\s*\n+/g, '\n\n')
     .trim();
 
+/** PubMed turns programs away from its pages, but offers the same text for them here. PMC pages are tried first. */
+async function studyText(url: string): Promise<Source | null> {
+  const paper = url.match(/pubmed\.ncbi\.nlm\.nih\.gov\/(\d+)/)?.[1],
+    article = url.match(/\/articles\/(PMC\d+)/i)?.[1];
+  if (!paper && !article) return null;
+  const r = await fetch(
+    `https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?${paper ? `db=pubmed&id=${paper}&rettype=abstract&retmode=text` : `db=pmc&id=${article}&retmode=xml`}`,
+    { signal: AbortSignal.timeout(30_000) },
+  ).catch(() => null);
+  if (!r?.ok) return null;
+  const raw = await r.text(),
+    text = tidy(article ? raw.replace(/<!--[\s\S]*?-->/g, ' ').replace(/<[^>]+>/g, ' ') : raw);
+  return text.length > 200 ? { title: paper ? `PubMed ${paper}` : article!, url, text } : null;
+}
 export async function readUrl(url: string): Promise<Source> {
+  try {
+    return await readPage(url);
+  } catch (e) {
+    const study = await studyText(url);
+    if (study) return study;
+    throw e;
+  }
+}
+async function readPage(url: string): Promise<Source> {
   const u = new URL(url);
   if (!/^https?:$/.test(u.protocol)) throw new Error('Only http and https links are supported.');
   const r = await fetch(u, {

@@ -31,6 +31,7 @@ import { checks, installActor, installClone, installModels, testVoice, testWriti
 import { saveEnv, type EnvName } from '../setup/env';
 import { missingSettings, readChannel, saveChannel } from '../storytelling/channel';
 import { ownerCheck } from '../storytelling/check';
+import { scriptNotes } from '../storytelling/review';
 import { learnVoice, readGuide, resetRules, RULES_LIMIT, saveRules, saveVoice } from '../storytelling/guide';
 import { firstTest, resultRows, saveNumbers } from '../storytelling/results';
 import { youtubeDetails } from '../storytelling/youtube';
@@ -42,12 +43,13 @@ import {
   produce,
   removeDraft,
   repackage,
+  reviewProject,
   resumeDraft,
   sampleProject,
   thumbnails,
   writeScriptDoc,
 } from '../studio';
-import { editProject, regenerateScene, useHook } from '../video-editor';
+import { editProject, improveScript, regenerateScene, useHook } from '../video-editor';
 import { copyScene, deleteScene, editLines, moveScene, sayAgain, type LineEdit } from '../video-editor/manual';
 import { ensureVoices, importRecording, narratorChoices, unspoken, voiceSample } from '../voiceover';
 import { hasActor } from '../voiceover/actor';
@@ -93,6 +95,7 @@ function view(p: Project) {
     thumbs: pictures(p.id),
     youtube: youtubeDetails(p),
     ownerCheck: ownerCheck(p),
+    review: scriptNotes(p),
     ownMusic: ownMusic(p.id).length > 0,
   };
 }
@@ -751,6 +754,24 @@ export function createApp() {
           await repackage(p, report);
           return { message: 'New titles, description and tags are ready.' };
         }),
+      );
+    }),
+  );
+  app.post(
+    '/api/projects/:id/review',
+    wrap((q, r) => {
+      const p = project(q);
+      r.json(
+        q.body.fix
+          ? jobs.start('Improving the script', p.id, async (report) => {
+              const e = await improveScript(p, report);
+              writeScriptDoc(e.project);
+              return { message: e.summary, changed: e.changed };
+            })
+          : jobs.start('Checking the script', p.id, async (report) => {
+              await reviewProject(p, report);
+              return { message: 'The script is checked. The results are under Checks.' };
+            }),
       );
     }),
   );

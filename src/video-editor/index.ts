@@ -2,14 +2,15 @@
 import { z } from 'zod';
 import { CAST, EMOTIONS, MOODS, PURPOSES } from '../core/catalog';
 import type { Report } from '../core/progress';
-import { Line, Project, Scene, Settings } from '../core/schema';
+import { Line, Project, Research, Scene, Settings } from '../core/schema';
 import { Cancelled } from '../core/job';
-import { commitProject } from '../core/store';
+import { commitProject, history, saveProject } from '../core/store';
 import { resolveVideo } from '../animation-engine/resolve';
 import { directScenes, type Words } from '../scene-generator';
 import { askJson, brain } from '../scriptwriter/llm';
 import { audienceNote } from '../storytelling/audience';
 import { factSheet } from '../research';
+import { currentReview, reviewScript } from '../storytelling/review';
 import { ensureVoices } from '../voiceover';
 import { creatorGuide } from '../storytelling/guide';
 import { claimsToBeExpert, openingProblems } from '../storytelling/structure';
@@ -239,6 +240,56 @@ export async function regenerateScene(
   );
 }
 export type { Scene };
+/** Repair what the fact checker and the first-time viewer found. Only the scenes that got better are changed. */
+export async function improveScript(before: Project, report: Report): Promise<EditResult> {
+  if (brain() === 'offline') throw new Error('Repairing the script needs Claude (Claude Code or an API key).');
+  const p: Project = structuredClone(before),
+    read = currentReview(p);
+  const { script, research, review } = await reviewScript(
+    {
+      script: { ...p.script, scenes: p.scenes },
+      research: p.research ?? Research.parse({}),
+      input: p.input,
+      format: p.settings.format,
+    },
+    report,
+    { known: read && !read.changed.length ? p.review : undefined },
+  );
+  p.review = review;
+  const ops: Plan['ops'] = [...new Set(review.fixed.map((f) => f.scene))].map((id) => {
+    const s = script.scenes.find((x) => x.id === id)!;
+    return {
+      op: 'rewrite',
+      id,
+      lines: s.lines,
+      claims: s.claims,
+      direction: s.visual,
+      after: undefined,
+      purpose: undefined,
+    };
+  });
+  if (!ops.length) {
+    saveProject(p);
+    return {
+      project: p,
+      summary: 'No scene could be made better than it is. The notes are under Checks.',
+      changed: [],
+      removed: [],
+      everyScene: false,
+      version: history(p.id).cursor,
+    };
+  }
+  p.research = research;
+  await applyPlan(p, { summary: '', settings: undefined, ops }, report);
+  const n = ops.length;
+  return done(
+    p,
+    before,
+    `${n} scene${n > 1 ? 's were' : ' was'} rewritten. Undo brings the old words back.`,
+    'Repaired what the script check found',
+    report,
+  );
+}
 /** Open the video with another of the three hooks written for it. */
 export async function useHook(before: Project, index: number, report: Report): Promise<EditResult> {
   const hook = before.script.hooks[index];

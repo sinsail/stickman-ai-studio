@@ -37,10 +37,12 @@ import {
   repackage,
   resumeDraft,
   sampleProject,
+  reviewProject,
   thumbnails,
   writeScriptDoc,
 } from '../studio';
-import { editProject, regenerateScene, type EditResult } from '../video-editor';
+import { scriptNotes } from '../storytelling/review';
+import { editProject, improveScript, regenerateScene, type EditResult } from '../video-editor';
 import { ensureVoices, importRecording, voiceSample } from '../voiceover';
 import { MY_VOICE, saveMyVoice } from '../voiceover/clone';
 import { exportSubtitles } from '../subtitles/export';
@@ -82,6 +84,7 @@ const { values: o, positionals } = parseArgs({
     lifelike: { type: 'boolean' },
     help: { type: 'boolean', short: 'h' },
     'no-listen': { type: 'boolean' },
+    fix: { type: 'boolean' },
   },
 });
 const [cmd = 'help', ...rest] = positionals,
@@ -211,6 +214,7 @@ const HELP = `${c.bold('Stickman AI Studio')}
   npm run style [-- --file my-writing.docx]    your script rules, and learn your voice
   npm run results                              what your YouTube numbers say (fill them in on the dashboard)
   npm run titles                               new titles, description and tags
+  npm run review [-- --fix]                    compare the script with its sources, find where viewers drift off, repair it
   npm run edit -- "Make the opening hook more dramatic"
   npm run scene -- --id 4                      preview one scene
   npm run scene -- --id 4 --regenerate [-i "use a kitchen metaphor"]
@@ -401,6 +405,26 @@ async function main() {
     case 'thumbnail': {
       const t = await thumbnails(project(), report, o.new);
       return say(`\n${t.map(rel).join('\n')}`);
+    }
+    case 'review': {
+      if (o.fix) return afterEdit(await improveScript(project(), report));
+      const p = project();
+      await reviewProject(p, report);
+      const v = scriptNotes(p)!;
+      say(
+        `\n${c.bold('Facts')}  ${v.confirmed} found in their sources, ${v.common} common knowledge, ${v.unproven} not proven, ${v.problems} wrong or too strong`,
+      );
+      for (const f of v.facts)
+        if (f.state === 'problem' || f.state === 'unproven')
+          say(
+            `  ${f.state === 'problem' ? c.red('wrong') : c.yellow('open ')} scene ${f.n}: "${f.says}" ${c.dim(f.note)}`,
+          );
+      say(`\n${c.bold('Attention')}  the next scene was wanted after ${v.strong} of ${v.read}`);
+      for (const s of v.weak) say(`  ${c.yellow('weak ')} scene ${s.n}: ${s.why} ${c.dim(s.lost)}`);
+      say(
+        `\n${c.bold('What a viewer took away')}  ${v.takeaway}${v.answered ? '' : c.red('  (the title was not answered)')}`,
+      );
+      return say(`\nRepair it: ${c.cyan('npm run review -- --fix')}`);
     }
     case 'qc': {
       const q = await checkProject(project(), report, { listen: !o['no-listen'] });

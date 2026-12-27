@@ -15,6 +15,7 @@ import { missingWords } from '../voiceover/align';
 import { sceneProblems } from '../scene-generator/validate';
 import { pickProvider, takeHash } from '../voiceover';
 import { hasModel, transcribe } from '../voiceover/local';
+import { scriptNotes } from '../storytelling/review';
 import { subtitleCards } from '../subtitles/chunks';
 
 export interface Check {
@@ -147,11 +148,32 @@ export async function checkProject(p: Project, report: Report, o: { listen?: boo
   const claims = p.scenes.flatMap((s) => s.claims),
     count = (k: string) => claims.filter((c) => c.kind === k).length,
     unsourced = claims.filter((c) => c.kind === 'verified' && !c.source).length;
-  checks.push({
-    name: 'Facts',
-    status: unsourced ? 'warn' : 'pass',
-    detail: `${count('verified')} from sources, ${count('general-knowledge')} general knowledge (check these yourself), ${count('analogy')} analogies${unsourced ? `; ${unsourced} marked verified without a source` : ''}`,
-  });
+  const notes = scriptNotes(p),
+    later = notes?.changed.length ? `scenes ${notes.changed.join(', ')} changed after the script check` : '';
+  if (notes) {
+    add(
+      'Facts',
+      [
+        ...notes.facts.filter((f) => f.state === 'problem').map((f) => `scene ${f.n}: ${f.note || f.says}`),
+        ...(notes.unproven ? [`${notes.unproven} not proven (listed under Checks)`] : []),
+        ...(later ? [later] : []),
+      ],
+      `${notes.confirmed} statements found in their sources, word for word; ${notes.common} common knowledge`,
+    );
+    add(
+      'Holds attention',
+      [
+        ...(notes.answered ? [] : ["a first-time viewer did not get the title's answer"]),
+        ...notes.weak.map((s) => `scene ${s.n}: ${s.lost || s.why}`),
+      ],
+      `a first-time viewer wanted the next scene after ${notes.strong} of ${notes.read}, and never drifted off`,
+    );
+  } else
+    checks.push({
+      name: 'Facts',
+      status: 'warn',
+      detail: `Not compared with the sources yet: use "Check the script". The writer marked ${count('verified')} as sourced, ${count('general-knowledge')} as general knowledge and ${count('analogy')} as comparisons${unsourced ? `; ${unsourced} sourced without a source` : ''}`,
+    });
 
   if (!silent && hasModel('whisper') && o.listen !== false) {
     const bad: string[] = [];

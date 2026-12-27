@@ -12,7 +12,18 @@ Enter a topic, link or files, choose format and length, and press **Make the vid
 
 **Every video starts with a pitch.** The studio researches the topic, then shows three angles (each with its format and the one question it answers), five titles, its own pick and the main sources. Then it stops. Nothing is made until you choose an angle and a title.
 
-The script then goes through a final checklist: does the first line match the title, is the answer held back at the start but fully given later, is there a new question in the middle, does every fact have a source, is any claim stronger than its evidence. What fails is repaired. What could not be repaired, and every claim without a source (`[UNVERIFIED]`), is listed for you under **Checks**. **Publish → Full package** has it all in one document, from title to sources, and two Shorts you can turn into videos with one click.
+The script then goes through a final checklist: does the first line match the title, is the answer held back at the start but fully given later, is there a new question in the middle, does every fact have a source, is any claim stronger than its evidence. What fails is repaired.
+
+**Then two readers go through the finished words**, before anything is drawn:
+
+- **A fact checker** opens the source pages again and compares every statement with them, also the ones the writer did not mark as facts. It has to copy the words that prove a statement, and the studio looks those words up on the page itself, so an invented source or quote does not count. What the sources do not settle is searched on the web.
+- **A first-time viewer** knows only the title and the age group. Scene by scene, it says whether it would stay, where it got lost, and at the end what it learned.
+
+Wrong, exaggerated, dull and confusing scenes are rewritten and read again. A new version is kept only if it has fewer mistakes or pulls harder. The results are under **Checks**: what is wrong, what could not be proven, the proof for the rest with a link, and where viewers may drift off. On a video you already have, press **Check the script** there. That changes nothing until you press **Rewrite the weak scenes**, and Undo brings the old words back.
+
+Both readers are Claude. They catch a lot, but they can be wrong, and the viewer is an estimate, not a promise. Read what is listed as not proven yourself before you publish.
+
+What could not be repaired is listed for you under **Checks**. **Publish → Full package** has it all in one document, from title to sources, and two Shorts you can turn into videos with one click.
 
 **My style** goes into every pitch, script, edit and title:
 
@@ -57,6 +68,7 @@ Deleting a video moves it to `projects/.trash`. The studio answers only your own
 | `npm run thumbnail` | Three thumbnails (`-- --new` for new ideas) |
 | `npm run voice -- --file me.wav` | Use your own narration (`--id 4` for one scene, `--clear` to go back) |
 | `npm run qc` | Quality check |
+| `npm run review` | Compare the script with its sources and find where viewers drift off. Add `-- --fix` to rewrite those scenes |
 | `npm run approve` | Copy the finished video to `renders/` |
 | `npm run undo` / `redo` / `history` / `restore -- 3` | Every change is a version |
 | `npm run resume` | Carry on with a video that stopped halfway |
@@ -93,6 +105,7 @@ topic / link / files
   research         facts, each marked: from a source, from the web, or general knowledge
   scriptwriter     three hooks, narration, scene plan        <- storytelling: pacing and hook rules
   scene-generator  each scene as JSON: characters, props, camera, beats pinned to spoken words
+  storytelling     fact check against the real pages, a first-time viewer, repairs
   voiceover        speech, then the time of every word
   animation-engine scene JSON + word times = what is on screen at any instant
   audio            effects from the action, music from the mood, mastered to -14 LUFS

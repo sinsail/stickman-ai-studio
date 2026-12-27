@@ -302,52 +302,150 @@ export const PublishPanel: React.FC<PanelProps> = ({ view, status, busy, run }) 
   );
 };
 
-export const CheckPanel: React.FC<PanelProps> = ({ view, busy, run }) => (
-  <>
-    <h3>For you to check</h3>
-    <ul className="dots">
-      {view.ownerCheck.map((t) => (
-        <li key={t}>{t}</li>
-      ))}
-    </ul>
-    {view.project.checks.length > 0 && (
+const RESULT = { confirmed: 'pass', common: 'pass', unproven: 'warn', problem: 'fail' } as const;
+const ScriptNotes: React.FC<PanelProps> = ({ view: { review: v }, status, busy, run }) => {
+  const off = busy || status.brain === 'offline',
+    again = (
+      <button disabled={off} onClick={() => run('/review', {})}>
+        {v ? 'Check the script again' : 'Check the script'}
+      </button>
+    );
+  if (!v)
+    return (
       <>
-        <h3>Script checklist</h3>
-        <p className="note">Done when the script was written. Later edits are not included.</p>
-        <ul className="qc">
-          {view.project.checks.map((c) => (
-            <li key={c.name} className={c.state === 'look' ? 'warn' : 'pass'}>
-              <b>{c.name}</b>
-              <small>
-                {c.state === 'fixed' && 'Fixed. '}
-                {c.note}
-              </small>
-            </li>
-          ))}
-        </ul>
+        <h3>Script</h3>
+        <p className="note">
+          Not checked yet. The studio opens the sources again, looks for every statement in them, and reads the script
+          as someone who sees it for the first time. It takes a few minutes and changes nothing.
+        </p>
+        <div className="acts tight">{again}</div>
       </>
-    )}
-    <h3>Video</h3>
-    <p className="note">
-      {view.qc ? 'Results of the last check.' : 'Not checked yet.'} Every render is checked automatically.
-    </p>
-    {view.qc && (
+    );
+  const is = (state: keyof typeof RESULT) => v.facts.filter((f) => f.state === state),
+    wrong = is('problem'),
+    unproven = is('unproven'),
+    fine = is('confirmed'),
+    list = (facts: typeof v.facts) => (
       <ul className="qc">
-        {view.qc.checks.map((c) => (
-          <li key={c.name} className={c.status}>
-            <b>{c.name}</b>
-            <small>{c.detail}</small>
+        {facts.map((f) => (
+          <li key={f.scene + f.says} className={RESULT[f.state]}>
+            <b>
+              Scene {f.n}: {f.says}
+            </b>
+            <small>
+              {f.state === 'confirmed' ? `“${f.quote}” ` : `${f.note} `}
+              {/^https?:/.test(f.link) && (
+                <a href={f.link} target="_blank" rel="noreferrer">
+                  Open the source
+                </a>
+              )}
+            </small>
           </li>
         ))}
       </ul>
-    )}
-    <div className="acts tight">
-      <button disabled={busy} onClick={() => run('/check', {})}>
-        Check now
-      </button>
-    </div>
-  </>
-);
+    );
+  return (
+    <>
+      <h3>Is it true?</h3>
+      <p className="note">
+        {wrong.length
+          ? `${wrong.length} statement${wrong.length > 1 ? 's are' : ' is'} wrong or too strong.`
+          : 'Nothing wrong or too strong was found.'}
+        {v.changed.length > 0 && ` Not checked since they changed: scene ${v.changed.join(', ')}.`}
+      </p>
+      {list(wrong)}
+      {unproven.length > 0 && (
+        <details>
+          <summary>{unproven.length} not proven: look at these yourself</summary>
+          {list(unproven)}
+        </details>
+      )}
+      {fine.length > 0 && (
+        <details>
+          <summary>{fine.length} found in their sources: see the proof</summary>
+          {list(fine)}
+        </details>
+      )}
+      <h3>Does it hold attention?</h3>
+      <p className="note">
+        A first-time viewer (played by Claude) wanted the next scene after {v.strong} of {v.read}. This is an estimate:
+        only real viewers can tell.
+      </p>
+      <ul className="qc">
+        {v.weak.map((s) => (
+          <li key={s.scene} className="warn">
+            <b>Scene {s.n}</b>
+            <small>{[s.why, s.lost].filter(Boolean).join(' ')}</small>
+          </li>
+        ))}
+        <li className={v.answered ? 'pass' : 'warn'}>
+          <b>{v.answered ? 'What they took away' : "They did not get the title's answer"}</b>
+          <small>{v.takeaway}</small>
+        </li>
+      </ul>
+      <div className="acts tight">
+        {(v.problems > 0 || v.weak.length > 0 || !v.answered) && (
+          <button className="go" disabled={off} onClick={() => run('/review', { fix: true })}>
+            Rewrite the weak scenes
+          </button>
+        )}
+        {again}
+      </div>
+    </>
+  );
+};
+export const CheckPanel: React.FC<PanelProps> = (props) => {
+  const { view, busy, run } = props;
+  return (
+    <>
+      <ScriptNotes {...props} />
+      <h3>For you to check</h3>
+      <ul className="dots">
+        {view.ownerCheck
+          .filter((t) => !(view.review && /^\[(FACT|UNVERIFIED)\] Scene \d+: "/.test(t)))
+          .map((t) => (
+            <li key={t}>{t}</li>
+          ))}
+      </ul>
+      {view.project.checks.length > 0 && (
+        <>
+          <h3>Script checklist</h3>
+          <p className="note">Done when the script was written. Later edits are not included.</p>
+          <ul className="qc">
+            {view.project.checks.map((c) => (
+              <li key={c.name} className={c.state === 'look' ? 'warn' : 'pass'}>
+                <b>{c.name}</b>
+                <small>
+                  {c.state === 'fixed' && 'Fixed. '}
+                  {c.note}
+                </small>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      <h3>Video</h3>
+      <p className="note">
+        {view.qc ? 'Results of the last check.' : 'Not checked yet.'} Every render is checked automatically.
+      </p>
+      {view.qc && (
+        <ul className="qc">
+          {view.qc.checks.map((c) => (
+            <li key={c.name} className={c.status}>
+              <b>{c.name}</b>
+              <small>{c.detail}</small>
+            </li>
+          ))}
+        </ul>
+      )}
+      <div className="acts tight">
+        <button disabled={busy} onClick={() => run('/check', {})}>
+          Check now
+        </button>
+      </div>
+    </>
+  );
+};
 
 export const HistoryPanel: React.FC<PanelProps> = ({ view, busy, run }) => (
   <ul className="plain">

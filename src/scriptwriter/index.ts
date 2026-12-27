@@ -61,6 +61,12 @@ The first line is spoken and shown as the first subtitle, in large letters. Many
 - Every one of the three hooks follows this. Write several, read them as plain text, and keep the ones you would stop for.
 - In scene 1, give the first line "punch": the 1 to 3 words in a row that carry the surprise, copied exactly from the line. They are highlighted. No other line has it.
 
+SCENE TO SCENE
+- The viewer can leave at the end of any scene, so every scene ends on something that makes the next one needed: a "but", a consequence, a question, a choice, something about to go wrong. "And then" is not a reason to stay; "but" and "so" are.
+- Every scene has one thing the viewer did not see coming: a fact, a turn, a cost, a laugh. If you cannot name it, merge the scene into its neighbour.
+- Keep something at stake for a person: Stix wants something, tries, and it goes wrong. Facts land when they change what happens to someone.
+- Plant a small detail early and let it come back changed near the end.
+
 ONE THREAD
 Pick one central analogy or running story and develop it from start to finish, instead of a new metaphor per scene. The narrator introduces it in words before using it ("think of your attention as a dog on a lead"): someone who only listens must never wonder where the dog came from.
 

@@ -37,6 +37,11 @@ globalThis.fetch = async (input, init) => {
   if (url.hostname === 'trends.google.com') return new Response(feed);
   if (url.hostname === 'suggestqueries.google.com')
     return new Response(JSON.stringify([url.searchParams.get('q'), ['why is chatgpt wrong', 'chatgpt mistakes']]));
+  if (url.hostname === 'proof.test')
+    return new Response(
+      `${'The page begins with a long introduction about machines. '.repeat(10)}They are confidently giving wrong\nanswers instead of acknowl-\nedging doubt. The model does not look anything up, it predicts.`,
+      { headers: { 'content-type': 'text/plain' } },
+    );
   return new Response('', { status: url.hostname === 'gone.test' ? 404 : 200 });
 };
 const { createApp } = await import('../src/dashboard/app');
@@ -45,12 +50,14 @@ const { chapterList, youtubeDetails } = await import('../src/storytelling/youtub
 const { updateEnvText, saveEnv } = await import('../src/setup/env');
 const { readVoices } = await import('../src/voiceover/elevenlabs');
 const { sceneProblems } = await import('../src/scene-generator');
-const { loadProject } = await import('../src/core/store');
+const { loadProject, saveProject } = await import('../src/core/store');
 const { fitTags, fitHashtags, packagingProblems } = await import('../src/storytelling/packaging');
-const { rambling, lintScript, planFor } = await import('../src/storytelling/structure');
+const { claimsToBeExpert, rambling, lintScript, planFor } = await import('../src/storytelling/structure');
 const { passages } = await import('../src/storytelling/guide');
 const { AGES, audienceNote } = await import('../src/storytelling/audience');
 const { reading, firstTest } = await import('../src/storytelling/results');
+const { onPage, relevant } = await import('../src/research/evidence');
+const { overlooked, weakScenes } = await import('../src/storytelling/review');
 const { ownerCheck, sourceTable } = await import('../src/storytelling/check');
 const { pitchProblems } = await import('../src/research/pitch');
 const { closeBrowser } = await import('../src/render/engine');
@@ -297,6 +304,7 @@ test('claims without a real source are marked for the owner', () => {
     },
   ];
   p.scenes = p.scenes.slice(0, 1);
+  p.review = undefined;
   p.scenes[0].claims = [
     { text: 'one', kind: 'verified', fact: 'F1', source: undefined },
     { text: 'two', kind: 'verified', fact: 'F2', source: undefined },
@@ -316,6 +324,80 @@ test('claims without a real source are marked for the owner', () => {
   assert.match(list, /current rules on AI disclosure/);
   const { description } = youtubeDetails(p);
   assert.match(description, /Sources\nKillingsworth and Gilbert, 2010: https:\/\/good\.test\/a$/);
+});
+test('a quote only counts when it is really on the page', () => {
+  const page =
+    'Participants who told no one worked for forty-\nfive minutes, \u201con average\u201d, before they stopped.';
+  assert.ok(onPage(page, 'told no one worked for forty-five minutes, "on average"'));
+  assert.ok(onPage(page, 'Participants who told no one ... before they stopped'));
+  assert.ok(!onPage(page, 'told no one worked for thirty-three minutes, on average'));
+  assert.ok(!onPage(page, 'Participants who told no one ... and then went home'));
+  assert.ok(!onPage(page, 'on average'), 'a few words prove nothing');
+  assert.ok(!onPage(page, ''));
+  const long = `${'Nothing to see here. '.repeat(300)}The runners finished in 2014.${' More of nothing.'.repeat(300)}`;
+  assert.match(relevant(long, ['Runners finished a race in 2014'], 2400), /runners finished in 2014/);
+  assert.ok(relevant(long, ['x'], 2400).length < 2600);
+});
+test('nobody claims to be an expert, but experts may be mentioned', () => {
+  const says = (text: string) =>
+    claimsToBeExpert([{ lines: [{ speaker: 'narrator', text, emotion: 'neutral', pause: 0 }] }]).length;
+  assert.equal(says('Stay tuned. As a doctor, let me explain.'), 1);
+  assert.equal(says("Trust me, I'm a scientist."), 1);
+  assert.equal(says('He was introduced as an expert from the business school.'), 0);
+});
+test('a figure the checker skipped is noticed, and dull stretches are found', () => {
+  const line = (text: string) => ({ lines: [{ speaker: 'narrator', text, emotion: 'neutral' as const, pause: 0 }] });
+  const scenes = [line('Ninety percent of 40 people agreed.'), line('One dog barked.')];
+  assert.equal(overlooked(scenes, [{ scene: 1, says: '40 people' }]).length, 2);
+  assert.deepEqual(overlooked(scenes, [{ scene: 1, says: 'ninety percent of 40' }]), []);
+  const seen = (pulls: number[], lost = -1) =>
+    pulls.map((pull, i) => ({ scene: `s${i}`, pull, why: '', lost: i === lost ? 'who?' : '', words: '' }));
+  const weak = (...a: Parameters<typeof seen>) => weakScenes(seen(...a)).map((s) => s.scene);
+  assert.deepEqual(weak([5, 3, 3, 4, 3, 3]), []);
+  assert.deepEqual(weak([3, 3, 3, 3, 4, 2]), ['s2', 's5']);
+  assert.deepEqual(weak([5, 5], 1), ['s1']);
+});
+test('a script is checked against its sources without changing it, and only better scenes are kept', async () => {
+  const p = structuredClone(loadProject(id)),
+    say = (i: number, text: string) =>
+      (p.scenes[i].lines = [{ speaker: 'narrator', text, emotion: 'neutral', pause: 0 }]);
+  p.research!.facts = [
+    { ...p.research!.facts[0], text: 'It is confidently wrong.', source: 'https://proof.test/page', confidence: 'web' },
+  ];
+  say(1, 'This FALSE thing is told as if it were true, and Stix believes every word of it.');
+  say(4, 'This is a DULL line about how the machine picks the next word of its answer.');
+  saveProject(p);
+  await call('POST', `/api/projects/${id}/review`, {});
+  assert.equal((await finished()).state, 'done');
+  let v = await call('GET', `/api/projects/${id}`);
+  assert.deepEqual(v.project.scenes, p.scenes);
+  const state = (n: number) => v.review.facts.find((f: any) => f.n === n);
+  assert.equal(state(1).state, 'confirmed');
+  assert.equal(state(2).state, 'problem');
+  assert.equal(state(3).link, 'https://proof.test/a', 'an invented quote is dropped and proof is looked up');
+  assert.equal(state(4).state, 'common');
+  assert.deepEqual(
+    v.review.weak.map((s: any) => s.n),
+    [5],
+  );
+  assert.match(v.ownerCheck[0], /^\[FACT\] Scene 2: .*no such thing/);
+  assert.match(heard('facts'), /<page id="P1"[^>]*>[^]*confidently giving wrong/);
+  assert.doesNotMatch(heard('viewer'), /proof\.test|confidently wrong/, 'the viewer must not know the research');
+
+  const checks = () => calls().filter((k) => k === 'facts').length,
+    before = checks();
+  await call('POST', `/api/projects/${id}/review`, { fix: true });
+  assert.equal((await finished()).state, 'done');
+  v = await call('GET', `/api/projects/${id}`);
+  assert.match(v.project.scenes[1].lines[0].text, /bets on the next one/);
+  assert.match(v.project.scenes[4].lines[0].text, /This is a DULL/, 'a rewrite that is no better is not kept');
+  assert.equal(v.review.problems, 0);
+  assert.equal(v.review.fixed, 1);
+  assert.deepEqual(v.review.changed, []);
+  assert.equal(v.project.scenes[2].props.length, p.scenes[2].props.length);
+  // One check of the new words, asked twice because of the invented quote. A dull scene gets one try, so no second round.
+  assert.equal(checks() - before, 2);
+  await call('POST', `/api/projects/${id}/undo`, {});
 });
 test('an edit cannot keep an old source for new words', async () => {
   await call('POST', `/api/projects/${id}/edit`, { text: 'Make scene 2 stranger' });

@@ -316,6 +316,42 @@ export type ProjectInput = z.infer<typeof ProjectInput>;
 export const ShortIdea = z.object({ title: z.string().min(1), hook: z.string().min(1), script: z.string().min(1) });
 export type ShortIdea = z.infer<typeof ShortIdea>;
 
+/** What two readers found: one compares the script with its sources, one watches it for the first time. */
+export const Review = z.object({
+  at: z.string(),
+  facts: z
+    .array(
+      z.object({
+        scene: z.string(),
+        says: z.string(),
+        /** confirmed: the quoted words were found on the page. unproven: nobody showed that it is wrong, or right. */
+        state: z.enum(['confirmed', 'unproven', 'common', 'problem']),
+        link: z.string().default(''),
+        quote: z.string().default(''),
+        note: z.string().default(''),
+      }),
+    )
+    .default([]),
+  scenes: z
+    .array(
+      z.object({
+        scene: z.string(),
+        /** 5: would tell a friend, 4: wants the next scene, 3: stays, 2: drifts off, 1: leaves. */
+        pull: z.number().int().min(1).max(5),
+        why: z.string().default(''),
+        lost: z.string().default(''),
+        /** Identifies the words that were read, so a later edit shows. */
+        words: z.string(),
+      }),
+    )
+    .default([]),
+  /** The title's question, answered by someone who only knows the script. */
+  takeaway: z.string().default(''),
+  answered: z.boolean().default(true),
+  fixed: z.array(z.object({ scene: z.string(), why: z.string() })).default([]),
+});
+export type Review = z.infer<typeof Review>;
+
 export const Project = z.object({
   id: z.string(),
   createdAt: z.string(),
@@ -335,6 +371,7 @@ export const Project = z.object({
   checks: z
     .array(z.object({ name: z.string(), state: z.enum(['pass', 'fixed', 'look']), note: z.string() }))
     .default([]),
+  review: Review.optional(),
   shorts: z.array(ShortIdea).default([]),
 });
 export type Project = z.infer<typeof Project>;

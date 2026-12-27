@@ -73,7 +73,8 @@ Other useful commands, in the same folder:
 ## What it can do
 
 - **Find topics** people are searching for now, for the age group you choose
-- **Write scripts** with a strong opening line, and show where each fact came from
+- **Write scripts** with a strong opening line
+- **Check every script**: each statement is compared with its source, and a first-time viewer marks the dull parts, which are rewritten
 - **Speak** with free voices, or a free copy of your own voice
 - **Make** Shorts and long videos, up to 20 minutes
 - **Prepare** titles, tags, a description and three thumbnails

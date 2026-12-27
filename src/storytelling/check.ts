@@ -14,7 +14,8 @@ import { askJson } from '../scriptwriter/llm';
 import { creatorGuide } from './guide';
 import { missingSettings } from './channel';
 import { pastVideos } from './results';
-import { lintScript, planFor, TONE } from './structure';
+import { currentReview } from './review';
+import { lintScript, planFor, TONE, type Plan } from './structure';
 
 export const CHECKLIST = [
   "The first line connects to the title's promise",
@@ -45,6 +46,30 @@ const Reply = z.object({
     .default([]),
 });
 export type CheckResult = Project['checks'][number];
+
+type Fix = Pick<ScriptScene, 'lines' | 'claims'> & { n: number; scene: number; visual?: string };
+/** Put rewritten scenes in place. One that breaks a retention rule is refused. */
+export function mend(script: ScriptDraft, fixes: Fix[], plan: Plan) {
+  const problems = (s: ScriptDraft) => lintScript(s, plan, 99).length,
+    mended = new Set<number>(),
+    refused = new Set<number>();
+  let now = script;
+  for (const f of fixes) {
+    if (!now.scenes[f.scene - 1]) continue;
+    const next = {
+      ...now,
+      scenes: now.scenes.map((s, i) =>
+        i === f.scene - 1 ? { ...s, lines: f.lines, claims: f.claims, visual: f.visual || s.visual } : s,
+      ),
+    };
+    if (problems(next) > problems(now)) refused.add(f.n);
+    else {
+      now = next;
+      mended.add(f.n);
+    }
+  }
+  return { script: now, mended, refused };
+}
 
 /** A second reader goes through the checklist and repairs what fails. A repair that breaks a retention rule is refused. */
 export async function finalCheck(
@@ -78,23 +103,7 @@ ${creatorGuide()}`,
     },
     (v) => v.fixes.filter((f) => f.scene > script.scenes.length).map((f) => `There is no scene ${f.scene}.`),
   );
-  const plan = planFor(input.duration, settings.format),
-    problems = (s: ScriptDraft) => lintScript(s, plan, 99).length;
-  const mended = new Set<number>(),
-    refused = new Set<number>();
-  let now = script;
-  for (const f of reply.fixes) {
-    if (!now.scenes[f.scene - 1]) continue;
-    const next = {
-      ...now,
-      scenes: now.scenes.map((s, i) => (i === f.scene - 1 ? { ...s, lines: f.lines, claims: f.claims } : s)),
-    };
-    if (problems(next) > problems(now)) refused.add(f.n);
-    else {
-      now = next;
-      mended.add(f.n);
-    }
-  }
+  const { script: now, mended, refused } = mend(script, reply.fixes, planFor(input.duration, settings.format));
   return {
     script: now,
     checks: CHECKLIST.map((name, i) => {
@@ -135,13 +144,23 @@ export function sourceTable(p: Pick<Project, 'scenes' | 'research'>) {
       }),
   );
 }
+export const sceneNumber = (p: Pick<Project, 'scenes'>, id: string) => p.scenes.findIndex((s) => s.id === id) + 1;
 /** What the owner still has to look at. Nothing here is decided for them. */
 export function ownerCheck(p: Project): string[] {
-  const long = p.script.title.length > 60;
+  const long = p.script.title.length > 60,
+    v = currentReview(p);
   return [
+    ...(v?.facts ?? [])
+      .filter((f) => f.state === 'problem')
+      .map((f) => `[FACT] Scene ${sceneNumber(p, f.scene)}: "${f.says}" ${f.note}`),
+    ...(v?.facts ?? [])
+      .filter((f) => f.state === 'unproven')
+      .map((f) => `[UNVERIFIED] Scene ${sceneNumber(p, f.scene)}: "${f.says}" ${f.note}`),
+    // What the fact checker has read needs no second line.
     ...sourceTable(p)
-      .filter((c) => !c.verified)
+      .filter((c) => !c.verified && (!v || v.changed.includes(p.scenes[c.scene - 1].id)))
       .map((c) => `[UNVERIFIED] Scene ${c.scene}: ${c.claim}`),
+    ...(v?.answered === false ? ["A first-time viewer did not get the title's answer from this script."] : []),
     ...p.checks.filter((c) => c.state === 'look').map((c) => `${c.name}: ${c.note || 'please look at this'}`),
     ...(long ? [`The title has ${p.script.title.length} characters. Keep it only if the extra words earn it.`] : []),
     ...missingSettings().map((s) => `Channel setting not filled in: ${s}.`),
