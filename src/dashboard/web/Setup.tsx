@@ -119,7 +119,7 @@ export const Setup: React.FC<{
           computer needs 16 GB of memory to run them comfortably.
         </p>
         {status.lifelike.installed ? (
-          <p className="good">Installed. Choose Aiden or Ryan under Narrator.</p>
+          <p className="good">Installed. New videos use Aiden. You can change that under Narrator.</p>
         ) : (
           <div className="acts tight">
             <button disabled={busy} onClick={() => api('/api/setup/lifelike', {}).catch(fail)}>

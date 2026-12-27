@@ -189,7 +189,7 @@ export function createApp() {
         jobs.start('Installing the lifelike voices', undefined, async (report) => {
           await installModels(report);
           await installActor(report);
-          return { message: 'The lifelike voices are installed. Choose Aiden or Ryan under Narrator.' };
+          return { message: 'The lifelike voices are installed. New videos use Aiden.' };
         }),
       ),
     ),
