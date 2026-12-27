@@ -63,6 +63,26 @@ export function direction(emotions: Emotion[]) {
   const feel = emotions.filter((e, i) => e !== emotions[i - 1]).map((e) => FEEL[e]);
   return `Talk like a friend telling a surprising story across the table, with natural breaths, small pauses and changing speed. Sound ${feel.join(', then ')}. Never sound like an announcer or like you are reading.`;
 }
+/** Who plays the other characters when the narrator is lifelike. The host is played by the narrator's opposite number. */
+const ROLES: Record<string, { voice: string; as: string; pitch: number }> = {
+  host: { voice: '', as: 'an eager, slightly clumsy young man', pitch: 1 },
+  kid: { voice: 'ono_anna', as: 'a small, curious child', pitch: 1 },
+  professor: { voice: 'uncle_fu', as: 'an excitable older bookworm who loves odd facts', pitch: 1 },
+  boss: { voice: 'dylan', as: 'a gruff, impatient boss with a deep voice', pitch: 0.92 },
+  robot: { voice: 'sohee', as: 'a cheerful robot that speaks evenly and precisely', pitch: 1 },
+  villain: { voice: 'eric', as: 'a sly theatrical villain with a low, smooth voice', pitch: 0.84 },
+  nana: { voice: 'serena', as: 'a warm, blunt grandmother', pitch: 0.96 },
+  friend: { voice: 'vivian', as: 'a quick, sceptical young woman', pitch: 1 },
+};
+export function castActor(role: string, narrator: string, emotions: Emotion[]) {
+  const r = ROLES[role] ?? ROLES.host,
+    feel = emotions.filter((e, i) => e !== emotions[i - 1]).map((e) => FEEL[e]);
+  return {
+    voice: r.voice || ACTORS.find((a) => a !== narrator.toLowerCase())!,
+    how: `You are ${r.as} in a funny cartoon, talking to a friend. Speak natural American English, lively and quick, never like reading. Sound ${feel.join(', then ')}.`,
+    pitch: r.pitch,
+  };
+}
 export interface Passage {
   voice: string;
   text: string;

@@ -88,11 +88,14 @@ export function alignWords(
 }
 export const scriptWords = (lines: { text: string }[]) =>
   lines.flatMap((l, line) => tokenize(l.text).map((w) => ({ w, line })));
+const NUMBER =
+  /^(and|a|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion|point|percent)+$/;
 /** Words of the script that a plain transcript does not contain, allowing for spelling. */
 export function missingWords(script: string, transcript: string): string[] {
   const got = tokenize(transcript.replace(/-/g, ' ')).map(normWord),
-    joined = got.join('');
+    joined = got.join(''),
+    digits = /\d/.test(transcript); // "forty-nine" is written down as "49"
   return tokenize(script)
     .map(normWord)
-    .filter((w) => !joined.includes(w) && !got.some((g) => similarity(g, w) > 0.6));
+    .filter((w) => !(digits && NUMBER.test(w)) && !joined.includes(w) && !got.some((g) => similarity(g, w) > 0.6));
 }

@@ -606,3 +606,16 @@ test('an action of no length does not break the picture', () => {
       assert.ok(Object.values(propState(R, 'p', t)).every((v) => typeof v !== 'number' || Number.isFinite(v)));
     }
 });
+
+test('with a lifelike narrator every character has a voice of its own', async () => {
+  const { castActor } = await import('../src/voiceover/actor');
+  for (const narrator of ['Aiden', 'ryan']) {
+    const used = Object.values(cat.CAST).map((c) => castActor(c.voice, narrator, ['neutral']).voice);
+    assert.equal(new Set([...used, narrator.toLowerCase()]).size, used.length + 1);
+  }
+});
+test('a number written in digits counts as said', async () => {
+  const { missingWords } = await import('../src/voiceover/align');
+  assert.deepEqual(missingWords('I walked forty-nine miles.', 'I walked 49 miles.'), []);
+  assert.deepEqual(missingWords('I walked forty-nine miles.', 'I walked miles.'), ['fortynine']);
+});

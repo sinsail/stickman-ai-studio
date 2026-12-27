@@ -113,10 +113,10 @@ export const Setup: React.FC<{
         </div>
       </section>
       <section className="box">
-        <h2>Lifelike narrator (free)</h2>
+        <h2>Lifelike voices (free)</h2>
         <p className="note">
-          Aiden and Ryan sound more like a person talking, but they are slow. The download is about 6 GB, and your
-          computer needs 16 GB of memory to run them comfortably.
+          Aiden and Ryan sound more like a person talking, and every other character gets a lifelike voice too. They are
+          slow. The download is about 6 GB, and your computer needs 16 GB of memory to run them comfortably.
         </p>
         {status.lifelike.installed ? (
           <p className="good">Installed. New videos use Aiden. You can change that under Narrator.</p>

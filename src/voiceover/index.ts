@@ -10,7 +10,7 @@ import { hash, projectDir } from '../core/store';
 import { bounds, decode, resample, rmsOf, SR, writeWav } from '../audio/pcm';
 import { estimateWords, tokenize } from '../animation-engine/cues';
 import { alignWords, scriptWords } from './align';
-import { ACTORS, actorSpeech, direction, isActor, type Passage, rehearse } from './actor';
+import { ACTORS, actorSpeech, castActor, direction, isActor, type Passage, rehearse } from './actor';
 import { cloneSpeech, MY_VOICE, myVoiceId, stretch } from './clone';
 import { elevenSpeech } from './elevenlabs';
 import { hasModel, hear, kokoro } from './local';
@@ -83,7 +83,11 @@ export function takeHash(p: Project, s: Scene, provider: Provider) {
     provider,
     // The highlight is only drawn: changing it must not record the line again.
     s.lines.map((l) => ({ ...l, punch: undefined })),
-    s.lines.map((l) => (l.speaker === 'narrator' ? narratorId(v.narrator) : roleOf(s, l.speaker))),
+    s.lines.map((l) =>
+      l.speaker === 'narrator'
+        ? narratorId(v.narrator)
+        : `${isActor(v.narrator) && provider !== 'silent' ? 'actor1:' : ''}${roleOf(s, l.speaker)}`,
+    ),
     v.speed,
     p.settings.format,
     provider === 'elevenlabs' ? config.elevenlabs.model : '',
@@ -92,7 +96,7 @@ export function takeHash(p: Project, s: Scene, provider: Provider) {
 }
 
 /**
- * Which lines are spoken in one go. A lifelike narrator says neighbouring lines as one passage, the way a person would;
+ * Which lines are spoken in one go. A lifelike voice says neighbouring lines as one passage, the way a person would;
  * starting afresh at every line is a large part of what sounds robotic. It makes its own small pauses, so only a long planned one splits them.
  */
 export function passages(p: Project, s: Scene): number[][] {
@@ -103,8 +107,7 @@ export function passages(p: Project, s: Scene): number[][] {
     if (
       last &&
       isActor(p.settings.voice.narrator) &&
-      l.speaker === 'narrator' &&
-      before.speaker === 'narrator' &&
+      l.speaker === before.speaker &&
       before.pause < 0.5 &&
       // Whispered lines are mixed at a lower level than spoken ones.
       (before.emotion === 'whisper') === (l.emotion === 'whisper') &&
@@ -115,12 +118,18 @@ export function passages(p: Project, s: Scene): number[][] {
   });
   return out;
 }
-const passage = (p: Project, s: Scene, lines: number[]): Passage => ({
-  voice: p.settings.voice.narrator.toLowerCase(),
-  text: lines.map((i) => spoken(s.lines[i].text)).join(' '),
-  how: direction(lines.map((i) => s.lines[i].emotion)),
-  take: s.take,
-});
+function passage(p: Project, s: Scene, lines: number[]): Passage & { pitch: number } {
+  const { narrator } = p.settings.voice,
+    { speaker } = s.lines[lines[0]],
+    emotions = lines.map((i) => s.lines[i].emotion);
+  return {
+    ...(speaker === 'narrator'
+      ? { voice: narrator.toLowerCase(), how: direction(emotions), pitch: 1 }
+      : castActor(roleOf(s, speaker), narrator, emotions)),
+    text: lines.map((i) => spoken(s.lines[i].text)).join(' '),
+    take: s.take,
+  };
+}
 
 async function speakLines(
   p: Project,
@@ -138,12 +147,14 @@ async function speakLines(
   let pcm: Float32Array,
     words: Omit<Word, 'line'>[] | null = null;
   if (narrator && chosen === MY_VOICE) pcm = await cloneSpeech(spoken(l.text), speed, s.take);
-  else if (narrator && isActor(chosen))
-    pcm = await stretch(
-      (await actorSpeech(passage(p, s, lines))).pcm,
-      p.settings.voice.speed * (p.settings.format === 'short' ? 1.05 : 1),
-    );
-  else if (provider === 'elevenlabs') {
+  else if (isActor(chosen)) {
+    const q = passage(p, s, lines),
+      tuned = await stretch(
+        (await actorSpeech(q)).pcm,
+        (p.settings.voice.speed * (p.settings.format === 'short' ? 1.05 : 1)) / q.pitch,
+      );
+    pcm = q.pitch === 1 ? tuned : resample(tuned, SR * q.pitch, SR);
+  } else if (provider === 'elevenlabs') {
     const id = narrator && chosen ? chosen : config.elevenlabs.voices[role];
     const r = await elevenSpeech(spoken(l.text), id, l.emotion, speed, {
       before: s.lines[i - 1]?.text,
@@ -293,11 +304,7 @@ async function bringUpToDate(p: Project, report: Report, only?: string[]): Promi
     await rehearse(
       todo
         .filter((s) => !fs.existsSync(path.join(cacheDir, `${takeHash(p, s, provider)}.json`)))
-        .flatMap((s) =>
-          passages(p, s)
-            .filter(([i]) => s.lines[i].speaker === 'narrator')
-            .map((lines) => passage(p, s, lines)),
-        ),
+        .flatMap((s) => passages(p, s).map((lines) => passage(p, s, lines))),
       report,
     );
   for (const [i, s] of todo.entries()) {
