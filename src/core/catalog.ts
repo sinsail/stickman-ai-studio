@@ -210,7 +210,7 @@ export const PROP_TYPES: Record<string, string> = {
   jar: 'glass jar (empty unless you set fill 0..1)',
   gauge: 'dial gauge (fillable)',
   thermometer: 'thermometer (fillable)',
-  progress: 'progress bar (fillable)',
+  progress: 'progress bar (fillable; "label" stands above it, and is a number only if the narration says that number)',
   scale: 'balance scale',
   machine: 'mystery machine with a funnel (label)',
   button: 'big red button (label)',

@@ -699,7 +699,8 @@ export const PROPS: Record<string, Draw> = {
       <>
         <rect x={-50} y={-34} width={100} height={26} rx={13} fill={Wh} />
         <rect x={-45} y={-29} width={Math.max(14, 90 * k)} height={16} rx={8} fill={c} stroke="none" />
-        <L s={label ?? `${Math.round(k * 100)}%`} y={-50} w={90} size={22} />
+        {/* The bar never makes up a number: viewers would take it for a result. */}
+        {label && <L s={label} y={-50} w={90} size={22} />}
       </>
     );
   },
