@@ -40,7 +40,7 @@ STRUCTURE (for 8 minutes; adjust the times to fit)
 - 4:00-4:15 New question: "but that doesn't explain..."
 - 4:15-6:30 Deeper reason, with a real-life example
 - 6:30-7:40 Main answer and one thing to try
-- 7:40-8:00 Lead into a related video, no long goodbye
+- 7:40-8:00 Finish the story with something from the opening, then lead into the next question it raises. No long goodbye
 Cut the video shorter instead of padding it.
 
 KEEP THEM WATCHING

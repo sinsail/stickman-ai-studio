@@ -50,7 +50,7 @@ STORY SHAPE (share of the running time; purposes in this order)
 4. curiosity, at about 50%: a new question ("but that doesn't explain...").
 5. explanation, to about 80%: the deeper reason, with a real-life example. After anything dense, go back to a person or a story.
 6. payoff, to about 95%: the main answer the title promised, and one thing to try. The best line of the script lives here.
-7. ending: one or two lines that lead into a related video. Name an earlier video only if it is in the list you are given; otherwise leave the viewer with the next question. No goodbye.
+7. ending: one or two lines. Finish the story first: bring back something from the opening, changed by what we learned. If a next question follows, it grows out of that moment. A question about another topic sounds like an advert, and people leave. Name an earlier video only if it is in the list you are given and it answers that question. No goodbye.
 Put an "interrupt" (a joke, a wrong turn, a character objecting) roughly every 30 seconds. Close one question only after opening the next.
 A request to subscribe is optional: at most once, one sentence, right after a payoff.
 

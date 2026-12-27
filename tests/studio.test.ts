@@ -366,6 +366,9 @@ test('a script is checked against its sources without changing it, and only bett
   ];
   say(1, 'This FALSE thing is told as if it were true, and Stix believes every word of it.');
   say(4, 'This is a DULL line about how the machine picks the next word of its answer.');
+  say(6, 'This is a REPEATED and DULL line that says the same thing for the third time.');
+  const after = p.scenes[7].id;
+  p.script.chapters = [{ title: 'Seven', scene: p.scenes[6].id }];
   saveProject(p);
   await call('POST', `/api/projects/${id}/review`, {});
   assert.equal((await finished()).state, 'done');
@@ -378,7 +381,7 @@ test('a script is checked against its sources without changing it, and only bett
   assert.equal(state(4).state, 'common');
   assert.deepEqual(
     v.review.weak.map((s: any) => s.n),
-    [5],
+    [5, 7],
   );
   assert.match(v.ownerCheck[0], /^\[FACT\] Scene 2: .*no such thing/);
   assert.match(heard('facts'), /<page id="P1"[^>]*>[^]*confidently giving wrong/);
@@ -392,12 +395,16 @@ test('a script is checked against its sources without changing it, and only bett
   assert.match(v.project.scenes[1].lines[0].text, /bets on the next one/);
   assert.match(v.project.scenes[4].lines[0].text, /This is a DULL/, 'a rewrite that is no better is not kept');
   assert.equal(v.review.problems, 0);
-  assert.equal(v.review.fixed, 1);
+  assert.equal(v.review.fixed, 2);
+  assert.equal(v.project.scenes.length, 8, 'a scene that says it all again is cut');
+  assert.equal(v.project.scenes[6].id, after);
+  assert.equal(v.project.script.chapters[0].scene, after);
   assert.deepEqual(v.review.changed, []);
   assert.equal(v.project.scenes[2].props.length, p.scenes[2].props.length);
   // One check of the new words, asked twice because of the invented quote. A dull scene gets one try, so no second round.
   assert.equal(checks() - before, 2);
   await call('POST', `/api/projects/${id}/undo`, {});
+  assert.equal((await call('GET', `/api/projects/${id}`)).project.scenes.length, 9);
 });
 test('an edit cannot keep an old source for new words', async () => {
   await call('POST', `/api/projects/${id}/edit`, { text: 'Make scene 2 stranger' });

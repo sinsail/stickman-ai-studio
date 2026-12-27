@@ -256,17 +256,12 @@ export async function improveScript(before: Project, report: Report): Promise<Ed
     { known: read && !read.changed.length ? p.review : undefined },
   );
   p.review = review;
-  const ops: Plan['ops'] = [...new Set(review.fixed.map((f) => f.scene))].map((id) => {
-    const s = script.scenes.find((x) => x.id === id)!;
-    return {
-      op: 'rewrite',
-      id,
-      lines: s.lines,
-      claims: s.claims,
-      direction: s.visual,
-      after: undefined,
-      purpose: undefined,
-    };
+  const ops = [...new Set(review.fixed.map((f) => f.scene))].map((id): Plan['ops'][number] => {
+    const s = script.scenes.find((x) => x.id === id),
+      op = { id, after: undefined, purpose: undefined };
+    return s
+      ? { ...op, op: 'rewrite', lines: s.lines, claims: s.claims, direction: s.visual }
+      : { ...op, op: 'delete', lines: undefined, claims: undefined, direction: '' };
   });
   if (!ops.length) {
     saveProject(p);
@@ -281,11 +276,13 @@ export async function improveScript(before: Project, report: Report): Promise<Ed
   }
   p.research = research;
   await applyPlan(p, { summary: '', settings: undefined, ops }, report);
-  const n = ops.length;
+  p.script.chapters = script.chapters;
+  const cut = ops.filter((o) => o.op === 'delete').length,
+    said = [ops.length - cut && `${ops.length - cut} rewritten`, cut && `${cut} cut`].filter(Boolean).join(', ');
   return done(
     p,
     before,
-    `${n} scene${n > 1 ? 's were' : ' was'} rewritten. Undo brings the old words back.`,
+    `Scenes improved: ${said}. Undo brings the old version back.`,
     'Repaired what the script check found',
     report,
   );

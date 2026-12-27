@@ -315,18 +315,22 @@ const DOCTOR = `You are the script doctor of an animated stickman explainer chan
 
 TRUTH COMES FIRST
 - A statement the checker rejects is corrected to what the page really says, or replaced by another fact from the research. Never keep it by making it vague, and never replace it with something you remember.
+- Doubt fits in half a sentence ("probably", "so far", "in one small study"). A scene of nothing but disclaimers is as bad as a dull one: say what is known, with force, and what is not, in passing.
 - Do not add figures, studies, quotes or names that are not in the research.
 
 THEN THE PULL
 - A dull scene usually explains before anyone wants to know. Turn it round: first what goes wrong or what is odd, then the reason. Or let it happen to a person, cut what was already said, or swap in a stronger fact from the research.
 - End the scene on what makes the next one needed: a "but", a consequence, a question the next scene picks up. Read the next scene and lead into it. Do not tease something that never comes, and do not end every scene on a question.
+- Cut before you polish. A third example of the same thing, a caution that was already given, a point made twice: put the scene's number in "cuts" instead of rewriting it, if the next scene still makes sense without it. Never cut the hook, the main answer or the ending.
 - Where the viewer was lost, say the missing step in plain words.
+- The last scenes need the most care. The answer lands on a person and changes what they do, the tip is something to try today, and the final line brings back something from the opening, changed.
 - If the viewer did not get the title's answer, make the payoff say it outright.
 - Keep the voice, the running story and the length: a rewritten scene has at most five words more than the old one, and never more than the limit you are given. Say one thing well instead of adding a second.
 - Do not repeat a joke or a fact from another scene. Never explain that something is interesting; make it interesting.
 - If you rewrite scene 1, its first line is one complete sentence of 12 words at most that stops someone with the sound off, and has "punch": the 1 to 3 words in a row that carry the surprise, copied exactly from it.
 "visual" is one or two sentences on what happens on screen: who does what, and what goes wrong. Keep the old one when it still fits.`;
 const Fixes = z.object({
+  cuts: z.array(z.number().int()).default([]),
   fixes: z.array(
     z.object({
       scene: z.number().int().min(1),
@@ -352,6 +356,15 @@ function notesFor(v: Subject, facts: FactNote[], seen: Pick<Review, 'scenes' | '
     add(payoff.id, `VIEWER: did not get the title's answer. What they understood: ${seen.takeaway || 'nothing'}`);
   return notes;
 }
+/** A chapter that began with the scene begins with the next one. */
+function without(script: ScriptDraft, id: string): ScriptDraft {
+  const next = script.scenes[script.scenes.findIndex((s) => s.id === id) + 1]?.id;
+  return {
+    ...script,
+    scenes: script.scenes.filter((s) => s.id !== id),
+    chapters: script.chapters.map((c) => (c.scene === id && next ? { ...c, scene: next } : c)),
+  };
+}
 async function rewrite(v: Subject, notes: Notes, mistaken: Set<string>, report: Report): Promise<ScriptDraft> {
   const { scenes } = v.script,
     plan = planFor(v.input.duration, v.format),
@@ -365,7 +378,11 @@ async function rewrite(v: Subject, notes: Notes, mistaken: Set<string>, report: 
     }),
     numbers = scenes.flatMap((s, i) => (notes.has(s.id) ? [i + 1] : []));
   report({ stage: 'script', message: `Rewriting ${numbers.length} scene${numbers.length > 1 ? 's' : ''}` });
-  const { fixes } = await askJson(
+  const spare = new Set(
+      scenes.flatMap((s, i) => (i > 0 && notes.has(s.id) && !['payoff', 'ending'].includes(s.purpose) ? [i + 1] : [])),
+    ),
+    most = Math.floor(scenes.length / 8);
+  const { fixes, cuts } = await askJson(
     Fixes,
     {
       system: `${DOCTOR}\n\n${creatorGuide()}`,
@@ -384,7 +401,7 @@ async function rewrite(v: Subject, notes: Notes, mistaken: Set<string>, report: 
         )
         .join(
           '\n',
-        )}\n\nRewrite scenes ${numbers.join(', ')}. No scene may have more than ${Math.round(plan.wordsPerScene[1] * 1.5)} words.\nJSON shape: {"fixes": [{"scene": 1, "lines": [{"speaker": "narrator", "text": "", "emotion": "neutral", "pause": 0, "punch": "first line of scene 1 only"}], "claims": [{"text": "", "kind": "verified|general-knowledge|analogy", "fact": "F1", "source": ""}], "visual": ""}]}. "verified" needs the number of the fact that states it. List every factual claim of the scene, also the ones you kept.`,
+        )}\n\nRewrite scenes ${numbers.join(', ')}. No scene may have more than ${Math.round(plan.wordsPerScene[1] * 1.5)} words. ${most ? `You may cut up to ${most} of them, but only from ${[...spare].join(', ') || 'none'}.` : 'Do not cut any.'}\nJSON shape: {"cuts": [], "fixes": [{"scene": 1, "lines": [{"speaker": "narrator", "text": "", "emotion": "neutral", "pause": 0, "punch": "first line of scene 1 only"}], "claims": [{"text": "", "kind": "verified|general-knowledge|analogy", "fact": "F1", "source": ""}], "visual": ""}]}. "verified" needs the number of the fact that states it. List every factual claim of the scene, also the ones you kept.`,
     },
     (r) => [
       ...r.fixes.filter((f) => !numbers.includes(f.scene)).map((f) => `Scene ${f.scene} was not to be changed.`),
@@ -396,7 +413,12 @@ async function rewrite(v: Subject, notes: Notes, mistaken: Set<string>, report: 
   // The truth is not up for negotiation: a corrected fact goes in even when it breaks a rule of style.
   const right = fixes.filter((f) => mistaken.has(scenes[f.scene - 1]?.id) && !claimsToBeExpert([f]).length),
     rest = fixes.filter((f) => numbers.includes(f.scene) && !right.includes(f)).map((f, n) => ({ ...f, n }));
-  return mend(place(right), rest, plan).script;
+  let script = mend(place(right), rest, plan).script;
+  for (const n of cuts.filter((n) => spare.has(n)).slice(0, most)) {
+    const shorter = without(script, scenes[n - 1].id);
+    if (lintScript(shorter, plan, 99).length <= lintScript(script, plan, 99).length) script = shorter;
+  }
+  return script;
 }
 
 /** Put what was proven, or disproven, back on the claims, which feed the source list of the video. */
@@ -439,9 +461,9 @@ export async function reviewScript(
   for (let round = 0; round < rounds; round++) {
     const mistaken = new Set(facts.filter((f) => f.state === 'problem').map((f) => f.scene)),
       notes = notesFor(now, facts, seen);
-    // A dull scene gets one try. A mistake gets every round.
+    // A dull scene gets one try, a mistake gets every round. A correction that came out dull may be livened up after it.
     for (const id of tried) if (!mistaken.has(id)) notes.delete(id);
-    for (const id of notes.keys()) tried.add(id);
+    for (const id of notes.keys()) if (!mistaken.has(id)) tried.add(id);
     if (!notes.size) break;
     let script: ScriptDraft;
     try {
@@ -450,11 +472,19 @@ export async function reviewScript(
       if (!(e instanceof UnusableReply)) throw e;
       break;
     }
-    const old = now.script.scenes,
-      changed = new Set(script.scenes.filter((s, i) => wordsHash(s) !== wordsHash(old[i])).map((s) => s.id));
-    if (!changed.size) break;
     const next: Subject = { ...now, script },
-      [facts2, seen2] = await Promise.all([checkFacts(next, pages, report, changed), watch(next, report)]);
+      fresh = new Map(script.scenes.map((s) => [s.id, s])),
+      changed = new Set(
+        now.script.scenes
+          .filter((s) => fresh.has(s.id) && wordsHash(fresh.get(s.id)!) !== wordsHash(s))
+          .map((s) => s.id),
+      ),
+      cut = now.script.scenes.filter((s) => !fresh.has(s.id)).map((s) => s.id);
+    if (!changed.size && !cut.length) break;
+    const [facts2, seen2] = await Promise.all([
+      changed.size ? checkFacts(next, pages, report, changed) : [],
+      watch(next, report),
+    ]);
     const mistakes = (list: FactNote[], id: string) =>
         list.filter((f) => f.scene === id && f.state === 'problem').length,
       note = (s: typeof seen, id: string) => s.scenes.find((x) => x.scene === id);
@@ -464,20 +494,36 @@ export async function reviewScript(
           a = note(seen, id),
           b = note(seen2, id);
         if (more || !a || !b) return more < 0;
-        const answers =
-          !seen.answered && seen2.answered && script.scenes.find((s) => s.id === id)?.purpose === 'payoff';
+        const answers = !seen.answered && seen2.answered && fresh.get(id)!.purpose === 'payoff';
         return b.pull > a.pull || (b.pull === a.pull && !b.lost && (Boolean(a.lost) || answers));
       }),
     );
-    for (const id of better) fixed.push({ scene: id, why: notes.get(id)?.join(' ') ?? '' });
-    now = {
-      ...next,
-      script: { ...script, scenes: script.scenes.map((s, i) => (changed.has(s.id) && !better.has(s.id) ? old[i] : s)) },
+    // Nobody misses a scene when the one after it works as well as before.
+    const gone = new Set(
+      cut.filter((id) => {
+        const all = now.script.scenes,
+          after = all.slice(all.findIndex((s) => s.id === id) + 1).find((s) => fresh.has(s.id))?.id ?? '',
+          a = note(seen, after),
+          b = note(seen2, after);
+        return mistakes(facts, id) > 0 || Boolean(a && b && b.pull >= a.pull && (!b.lost || a.lost));
+      }),
+    );
+    for (const id of [...better, ...gone])
+      fixed.push({ scene: id, why: `${gone.has(id) ? 'Cut. ' : ''}${notes.get(id)?.join(' ') ?? ''}` });
+    let kept: ScriptDraft = {
+      ...now.script,
+      scenes: now.script.scenes.map((s) => (better.has(s.id) ? fresh.get(s.id)! : s)),
     };
-    facts = [...facts.filter((f) => !better.has(f.scene)), ...facts2.filter((f) => better.has(f.scene))];
+    for (const id of gone) kept = without(kept, id);
+    now = { ...now, script: kept };
+    facts = [
+      ...facts.filter((f) => !better.has(f.scene) && !gone.has(f.scene)),
+      ...facts2.filter((f) => better.has(f.scene)),
+    ];
+    const asBefore = (id: string) => (changed.has(id) && !better.has(id)) || cut.includes(id);
     seen = {
       ...seen2,
-      scenes: seen2.scenes.map((s) => (changed.has(s.scene) && !better.has(s.scene) ? (note(seen, s.scene) ?? s) : s)),
+      scenes: kept.scenes.flatMap((s) => note(asBefore(s.id) ? seen : seen2, s.id) ?? note(seen, s.id) ?? []),
     };
   }
   const order = new Map(now.script.scenes.map((s, i) => [s.id, i]));

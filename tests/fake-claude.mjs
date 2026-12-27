@@ -145,6 +145,7 @@ if (kind === 'viewer') {
 }
 if (kind === 'doctor')
   reply({
+    cuts: [...script().matchAll(/^(\d+)\. .*REPEATED/gm)].map(([, n]) => Number(n)),
     fixes: prompt
       .match(/Rewrite scenes ([\d, ]+)\./)[1]
       .split(', ')
