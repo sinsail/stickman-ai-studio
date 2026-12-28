@@ -1,15 +1,17 @@
 import React, { useState } from 'react';
 import { APPROACHES } from '../../storytelling/formats';
-import { api, type Pitch } from './api';
+import { api, type Pitch, type Status } from './api';
+import { GoesOnline } from './Upload';
 
 /** Stage 1: nothing is made until the owner has chosen. */
 export const PitchPanel: React.FC<{
   pitch: Pitch;
   busy: boolean;
+  accounts: Status['accounts'];
   fail: (e: unknown) => void;
   reload: () => void;
   built: () => void;
-}> = ({ pitch, busy, fail, reload, built }) => {
+}> = ({ pitch, busy, accounts, fail, reload, built }) => {
   const [angle, setAngle] = useState(pitch.best),
     [title, setTitle] = useState(pitch.titles[0]),
     [own, setOwn] = useState(''),
@@ -86,6 +88,7 @@ export const PitchPanel: React.FC<{
           <input type="checkbox" checked={render} onChange={(e) => setRender(e.target.checked)} />
           Render the MP4 too
         </label>
+        {render && <GoesOnline accounts={accounts} />}
         <button
           type="button"
           className="link"

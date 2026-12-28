@@ -2,14 +2,22 @@
 
 The studio can send a finished video to your own channels. This is optional.
 
-**Nothing is sent until you have watched the video and pressed Approve.** After that you upload it with a click, or let the studio do it by itself. By itself it only sends private videos and drafts, so making a video public is always your own step.
+For each account you choose when it gets your videos:
 
-| Platform  | What arrives                                   | Upload by itself after approval | Limits                                                        |
-| --------- | ---------------------------------------------- | ------------------------------- | ------------------------------------------------------------- |
-| YouTube   | Private, unlisted or public: you choose        | Yes, as private                 | Thumbnails need a channel with a verified phone number        |
-| Facebook  | A draft on your Page, or public                | Yes, as a draft                 | Pages only, not personal profiles                             |
-| TikTok    | A draft in your TikTok inbox                   | Yes, as a draft                 | You add the text and post it in the app. 10 minutes at most   |
-| Instagram | A public Reel. Instagram takes no drafts       | No, it always needs your click  | Professional accounts linked to a Page. 15 minutes at most    |
+- **Only when I press Upload.** This is how every account starts.
+- **Private** (a draft on Facebook and TikTok) or **Public, after I approve**.
+- **Private** (or a draft) or **Public, without approval**. The video goes out as soon as it is finished. With "public", it is online before you have seen it.
+
+| Platform | What arrives | Without approval | Limits |
+| --- | --- | --- | --- |
+| YouTube | Private, unlisted or public | Yes | Thumbnails need a channel with a verified phone number |
+| Facebook | A draft on your Page, or public | Yes | Pages only, not personal profiles |
+| Instagram | A public Reel. Instagram takes no drafts | Yes | Professional accounts linked to a Page. 15 minutes at most |
+| TikTok | A draft in your TikTok inbox | Only the draft | You add the text and post it in the app. 10 minutes at most |
+
+Even without approval, a video waits for you when some of its checks failed, when the fact check found something wrong, or when its facts were never compared with the sources. Statements that are only "not proven" do not stop it. Each account gets a video once by itself. If you change the video later, send the new version with the Upload button.
+
+The checks are made by Claude and by software, and they miss things. Using "public" without approval means that a mistake is online before you can catch it. YouTube also limits earnings for channels that post mass-produced videos without a person's own input.
 
 ## How connecting works
 
@@ -62,7 +70,7 @@ TikTok's rules say that a tool only for your own accounts is not accepted for po
 
 ## Uploading a video
 
-In the studio: open the video, approve it, then go to **Publish > Upload**. Choose who can see it, tick the accounts, and press **Upload**.
+To send one yourself: open the video, approve it, then go to **Publish > Upload**. Choose who can see it, tick the accounts, and press **Upload**.
 
 In the terminal:
 

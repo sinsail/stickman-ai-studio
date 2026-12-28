@@ -17,7 +17,7 @@ import {
   undo,
 } from '../core/store';
 import { resolveVideo } from '../animation-engine/resolve';
-import { uploadVideo } from '../publish';
+import { uploadByRule, uploadVideo } from '../publish';
 import { publicAccounts } from '../publish/accounts';
 import type { Visibility } from '../publish/platforms';
 import { approve, renderScene } from '../render';
@@ -175,10 +175,12 @@ async function finish(p: Project, q: 'preview' | 'final') {
   const r = await produce(p, q, report);
   showQc(r.qc);
   say(`\n${c.bold(q === 'final' ? 'Final video' : 'Preview')}  ${rel(r.file)}`);
+  const sent = q === 'final' ? await uploadByRule(p, 'rendered', report, r.qc) : '';
+  if (sent) say(sent);
   if (q === 'final')
     say(
       r.qc.ok
-        ? `Watch it, then ${c.cyan('npm run approve')} to copy it to renders/. Nothing is published for you.`
+        ? `Watch it, then ${c.cyan('npm run approve')} to copy it to renders/.`
         : c.red('Fix the failed checks before approving.'),
     );
   else
@@ -439,8 +441,11 @@ async function main() {
       if (!q.ok) process.exitCode = 1;
       return;
     }
-    case 'approve':
-      return say(`Approved. Your video: ${rel(approve(project()))}\nTo upload it: npm run upload`);
+    case 'approve': {
+      const p = project();
+      say(`Approved. Your video: ${rel(approve(p))}`);
+      return say((await uploadByRule(p, 'approved', report)) || 'To upload it: npm run upload');
+    }
     case 'upload': {
       const all = publicAccounts(),
         to = (o.to ?? '').toLowerCase();

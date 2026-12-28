@@ -1,6 +1,6 @@
 # Stickman AI Studio
 
-Type a topic and get a finished stickman explainer video: script, voice, animation, music, subtitles and thumbnails. It runs on your own computer, and nothing goes online until you approve it.
+Type a topic and get a finished stickman explainer video: script, voice, animation, music, subtitles and thumbnails. It runs on your own computer, and you decide what goes online.
 
 ![A video thumbnail made by the studio](docs/example.jpg)
 

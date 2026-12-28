@@ -5,6 +5,7 @@ import express, { type NextFunction, type Request, type Response } from 'express
 import multer from 'multer';
 import { config, p as root } from '../core/config';
 import { openInBrowser } from '../core/platform';
+import type { Report } from '../core/progress';
 import { ProjectInput, Settings, type Project } from '../core/schema';
 import {
   commitProject,
@@ -30,11 +31,11 @@ import {
   isLogin,
   publicAccounts,
   redirectUri,
-  setAuto,
+  setRule,
   signInUrl,
   type Login,
 } from '../publish/accounts';
-import { autoAccounts, checkUpload, uploads, uploadVideo, type UploadOptions } from '../publish';
+import { checkUpload, uploadByRule, uploads, uploadVideo, waitingAccounts, type UploadOptions } from '../publish';
 import { approve, isCurrent, videoFile, type Quality } from '../render';
 import { findIdeas, IdeaRequest, lastIdeas } from '../research/ideas';
 import { dropPitch, lastPitch, makePitch } from '../research/pitch';
@@ -377,13 +378,18 @@ export function createApp() {
   );
 
   // Making videos
+  /** A finished video goes straight to the accounts the owner has set to receive videos without approval. */
+  const rendered = async (p: Project, qc: { ok: boolean }, ready: string, report: Report) => {
+    const sent = await uploadByRule(p, 'rendered', report, qc);
+    return `${qc.ok ? ready : 'Rendered, but some checks failed.'}${sent && ` ${sent}`}`;
+  };
   const finish = async (p: Project, render: boolean, report: Parameters<typeof thumbnails>[1]) => {
     await thumbnails(p, report);
     if (!render) return { projectId: p.id, message: 'Your video is ready to look at.' };
     const { qc } = await produce(p, 'final', report);
     return {
       projectId: p.id,
-      message: qc.ok ? 'Your video is ready. Watch it, then approve it.' : 'Rendered, but some checks failed.',
+      message: await rendered(p, qc, 'Your video is ready. Watch it, then approve it.', report),
     };
   };
   const optional = (v?: string) => v || undefined;
@@ -744,7 +750,9 @@ export function createApp() {
       r.json(
         jobs.start(quality === 'final' ? 'Rendering the final video' : 'Rendering a preview', p.id, async (report) => {
           const o = await produce(p, quality, report);
-          return { message: o.qc.ok ? 'Ready to watch.' : 'Rendered, but some checks failed.' };
+          if (quality === 'preview')
+            return { message: o.qc.ok ? 'Ready to watch.' : 'Rendered, but some checks failed.' };
+          return { message: await rendered(p, o.qc, 'Ready to watch.', report) };
         }),
       );
     }),
@@ -808,10 +816,11 @@ export function createApp() {
         quality = projectDir(p.id, 'quality.json');
       if (fs.existsSync(quality) && JSON.parse(fs.readFileSync(quality, 'utf8')).ok === false)
         throw new Error('Some checks failed. Fix them and render again before approving.');
-      const file = approve(p),
-        accounts = autoAccounts(p);
-      // Private on YouTube, a draft on the others. Making it public stays the owner's own step.
-      if (accounts.length) sendVideo(p, { accounts });
+      const file = approve(p);
+      if (waitingAccounts(p, 'approved').length)
+        jobs.start('Uploading the video', p.id, async (report) => ({
+          message: await uploadByRule(p, 'approved', report),
+        }));
       return { file };
     }),
   );
@@ -869,7 +878,7 @@ export function createApp() {
   app.put(
     '/api/accounts/:account',
     change((q) => {
-      setAuto(String(q.params.account), q.body.auto === true);
+      setRule(String(q.params.account), q.body.rule);
       return status();
     }),
   );

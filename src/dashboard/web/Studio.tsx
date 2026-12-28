@@ -20,13 +20,15 @@ type Tab = keyof typeof TABS;
 const FinishBar: React.FC<{
   view: View;
   busy: boolean;
-  auto: number;
+  accounts: Status['accounts'];
   run: PanelProps['run'];
   fail: PanelProps['fail'];
-}> = ({ view, busy, auto, run, fail }) => {
+}> = ({ view, busy, accounts, run, fail }) => {
   const { final, qc, project } = view,
     approved = project.status === 'approved',
-    fresh = Boolean(final?.current);
+    fresh = Boolean(final?.current),
+    goes = (stage: string) =>
+      accounts.some((a) => a.rule.startsWith(stage) && !view.uploads.some((u) => u.account === a.id));
   return (
     <div className="finish">
       <button
@@ -44,7 +46,7 @@ const FinishBar: React.FC<{
             Quick preview
           </button>
           <button className="go" disabled={busy} onClick={() => run('/render', { quality: 'final' })}>
-            Render final video
+            {goes('rendered') ? 'Render and upload' : 'Render final video'}
           </button>
         </>
       )}
@@ -65,7 +67,7 @@ const FinishBar: React.FC<{
           <button onClick={() => api('/api/open-folder', {}).catch(fail)}>Approved. Show in folder</button>
         ) : (
           <button className="go" disabled={busy || qc?.ok === false} onClick={() => run('/approve', {})}>
-            {auto ? 'I watched it, approve and upload' : 'I watched it, approve'}
+            {goes('approved') ? 'I watched it, approve and upload' : 'I watched it, approve'}
           </button>
         ))}
     </div>
@@ -217,7 +219,7 @@ export const Studio: React.FC<{
           run={run}
           meta={`${clock(video.seconds)} · ${scenes.length} scenes · ${tall ? 'vertical Short' : 'widescreen'} · ${view.final && !view.final.current ? 'Changed since the last render' : STATUS[p.status]}`}
         />
-        <FinishBar view={view} busy={busy} auto={status.accounts.filter((a) => a.auto).length} run={run} fail={fail} />
+        <FinishBar view={view} busy={busy} accounts={status.accounts} run={run} fail={fail} />
       </div>
       <main>
         <div className="stage">

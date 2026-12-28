@@ -1,4 +1,4 @@
-/** Send the approved video to the connected accounts. Nothing leaves the computer without a click or a choice made in Setup. */
+/** Send the approved video to the connected accounts. */
 import React, { useState } from 'react';
 import type { PanelProps } from './Panels';
 import { Choice, Pick } from './parts';
@@ -126,5 +126,23 @@ export const Upload: React.FC<Omit<PanelProps, 'fail' | 'reload'>> = ({ view, st
         </>
       )}
     </>
+  );
+};
+
+/** Says it before the work starts: this video will go online by itself. */
+export const GoesOnline: React.FC<{ accounts: PanelProps['status']['accounts'] }> = ({ accounts }) => {
+  const to = accounts.filter((a) => a.rule.startsWith('rendered'));
+  if (!to.length) return null;
+  return (
+    <p className="note">
+      The finished video is uploaded by itself to{' '}
+      {to
+        .map(
+          (a) =>
+            `${a.name} on ${PLATFORM[a.platform]} (${a.rule.endsWith('public') ? 'public' : a.platform === 'youtube' ? 'private' : 'draft'})`,
+        )
+        .join(', ')}
+      . <a href="#setup">Change this in Setup.</a>
+    </p>
   );
 };

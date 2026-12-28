@@ -34,6 +34,21 @@ const LOGIN = {
   },
 } as const;
 
+type Rule = PublicAccount['rule'];
+const choices = (platform: PublicAccount['platform']): [Rule, string][] => {
+  const hidden = platform === 'youtube' ? 'Private' : 'Draft',
+    all: [Rule, string][] = [
+      ['ask', 'Only when I press Upload'],
+      ['approved-private', `${hidden}, after I approve`],
+      ['approved-public', 'Public, after I approve'],
+      ['rendered-private', `${hidden}, without approval`],
+      ['rendered-public', 'Public, without approval'],
+    ];
+  return all.filter(
+    ([rule]) =>
+      !(platform === 'instagram' && rule.endsWith('private')) && !(platform === 'tiktok' && rule.endsWith('public')),
+  );
+};
 type Shared = { busy: boolean; onStatus: (s: Status) => void };
 const Login: React.FC<Shared & { login: Status['logins'][number] }> = ({ login, busy, onStatus }) => {
   const { title, keys, where, hint } = LOGIN[login.id],
@@ -116,11 +131,22 @@ export const Accounts: React.FC<Shared & { status: Status; fail: (e: unknown) =>
       .catch(() => {});
   }, []);
   const url = (a: PublicAccount) => `/api/accounts/${encodeURIComponent(a.id)}`;
+  const setRule = (a: PublicAccount, rule: Rule) => {
+    if (
+      rule === 'rendered-public' &&
+      !confirm(
+        `From now on, every new video goes public on ${a.name} as soon as it is finished, before you have seen it. Turn this on?`,
+      )
+    )
+      return;
+    api<Status>(url(a), { rule }, 'PUT').then(onStatus).catch(fail);
+  };
   return (
     <section className="box">
       <h2>Upload to your channels (optional)</h2>
       <p className="note">
-        Connect as many channels as you like. Only videos you have watched and approved can be uploaded.
+        Connect as many channels as you like, and choose for each one when it gets your videos. A video that fails its
+        checks, or where the fact check finds something wrong, always waits for you.
       </p>
       {said && (
         <p role="status" className={said.ok ? 'good' : 'err'}>
@@ -134,21 +160,18 @@ export const Accounts: React.FC<Shared & { status: Status; fail: (e: unknown) =>
               <span>
                 {PLATFORM[a.platform]}: {a.name}
                 <br />
-                {a.platform === 'instagram' ? (
-                  <small>Always waits for your click, because Instagram has no drafts.</small>
-                ) : (
-                  <label className="tick">
-                    <input
-                      type="checkbox"
-                      checked={a.auto}
-                      disabled={busy}
-                      onChange={(e) =>
-                        api<Status>(url(a), { auto: e.target.checked }, 'PUT').then(onStatus).catch(fail)
-                      }
-                    />
-                    Upload by itself when I approve a video ({a.platform === 'youtube' ? 'private' : 'as a draft'})
-                  </label>
-                )}
+                <select
+                  aria-label={`When videos go to ${a.name}`}
+                  value={a.rule}
+                  disabled={busy}
+                  onChange={(e) => setRule(a, e.target.value as Rule)}
+                >
+                  {choices(a.platform).map(([rule, words]) => (
+                    <option key={rule} value={rule}>
+                      {words}
+                    </option>
+                  ))}
+                </select>
               </span>
               <button
                 className="link"

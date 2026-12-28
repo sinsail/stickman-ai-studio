@@ -1,10 +1,12 @@
-/** Sends a video the owner has approved to the accounts the owner chose. Anything else is refused here. */
+/** Sends videos to the owner's accounts: approved ones, or by a rule the owner set. Anything else is refused here. */
 import fs from 'node:fs';
 import type { Report } from '../core/progress';
 import type { Project } from '../core/schema';
 import { projectDir, writeJson } from '../core/store';
+import { checkCancelled } from '../core/job';
 import { resolveVideo } from '../animation-engine/resolve';
 import { isCurrent, videoFile } from '../render';
+import { scriptNotes } from '../storytelling/review';
 import { youtubeDetails } from '../storytelling/youtube';
 import { findAccount, PLATFORMS, readAccounts, type Platform } from './accounts';
 import { send, VISIBILITY, type Posted, type Visibility } from './platforms';
@@ -43,8 +45,8 @@ export function caption(p: Project) {
   return [about.slice(0, 1500), ai, p.script.hashtags.slice(0, 5).join(' ')].filter(Boolean).join('\n\n');
 }
 /** Everything that can be known to go wrong is said before the first byte is sent. */
-export function checkUpload(p: Project, o: UploadOptions) {
-  if (p.status !== 'approved' || !isCurrent(p, 'final'))
+export function checkUpload(p: Project, o: UploadOptions, unseen = false) {
+  if (!isCurrent(p, 'final') || (p.status !== 'approved' && !unseen))
     throw new Error('Only a video you have approved can be uploaded. Render it, watch it, and approve it first.');
   if (!o.accounts.length) throw new Error('Choose at least one account.');
   const visibility = o.visibility ?? 'private';
@@ -70,8 +72,9 @@ export function checkUpload(p: Project, o: UploadOptions) {
       );
   return { accounts, visibility, render, seconds };
 }
-export async function uploadVideo(p: Project, o: UploadOptions, report: Report) {
-  const { accounts, visibility, render, seconds } = checkUpload(p, o),
+/** `unseen` is only for accounts the owner has set to receive videos without approval. */
+export async function uploadVideo(p: Project, o: UploadOptions, report: Report, unseen = false) {
+  const { accounts, visibility, render, seconds } = checkUpload(p, o, unseen),
     y = youtubeDetails(p),
     thumbnail = projectDir(p.id, 'thumbnails', `thumbnail-${o.thumbnail ?? 1}.png`),
     said: string[] = [],
@@ -112,10 +115,42 @@ export async function uploadVideo(p: Project, o: UploadOptions, report: Report) 
   if (!said.length) throw new Error(`Nothing was uploaded. ${failed.join(' ')}`);
   return `Uploaded. ${said.join(' ')}${failed.length ? ` Not uploaded: ${failed.join(' ')}` : ''}`;
 }
-/** Accounts that take a video by itself after approval, unless they have it. It arrives private or as a draft. */
-export function autoAccounts(p: Project) {
-  const has = uploads(p.id).filter((u) => u.render === renderKey(p));
-  return readAccounts()
-    .filter((a) => a.auto && a.platform !== 'instagram' && !has.some((u) => u.account === a.id))
-    .map((a) => a.id);
+/** Reasons why nobody should see this video before the owner has looked at it. */
+function doubts(p: Project, qc: { ok: boolean }) {
+  const notes = scriptNotes(p);
+  return [
+    !qc.ok && 'some checks failed',
+    !notes && 'its facts were not compared with the sources',
+    notes?.facts.some((f) => f.state === 'problem') && 'the fact check found something wrong',
+    notes?.changed.length && 'scenes changed after the fact check',
+  ].filter((x) => typeof x === 'string');
+}
+/** Accounts the owner has set to receive videos at this point. One that already has this video is left alone. */
+export function waitingAccounts(p: Project, stage: 'approved' | 'rendered') {
+  const has = new Set(uploads(p.id).map((u) => u.account));
+  return readAccounts().filter((a) => a.rule.startsWith(`${stage}-`) && !has.has(a.id));
+}
+/** Uploads by itself, the way the owner set it for each account. A problem here never undoes the finished video. */
+export async function uploadByRule(
+  p: Project,
+  stage: 'approved' | 'rendered',
+  report: Report,
+  qc: { ok: boolean } = { ok: true },
+): Promise<string> {
+  const accounts = waitingAccounts(p, stage);
+  if (!accounts.length) return '';
+  const why = stage === 'rendered' ? doubts(p, qc) : [];
+  if (why.length) return `Not uploaded by itself, because ${why.join(' and ')}. Look at it under Checks first.`;
+  const said: string[] = [];
+  for (const visibility of ['private', 'public'] as const) {
+    const ids = accounts.filter((a) => a.rule.endsWith(visibility)).map((a) => a.id);
+    if (!ids.length) continue;
+    try {
+      said.push(await uploadVideo(p, { accounts: ids, visibility }, report, stage === 'rendered'));
+    } catch (e) {
+      checkCancelled();
+      said.push((e as Error).message);
+    }
+  }
+  return said.join(' ');
 }

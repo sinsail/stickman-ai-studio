@@ -76,7 +76,7 @@ Deleting a video moves it to `projects/.trash`. The studio answers only your own
 
 Options for `video`: `--duration 30s|60s|3m|5m|8m|10m|15m|20m` (8 minutes unless you say otherwise), `--format short|long`, `--age everyone|kids|teens|young-adults|adults|older`, `--take "your own opinion"`, `--audience`, `--tone`, `--complexity simple|medium|deep`, `--style classic|notebook|pastel|bold`, `--voice aiden|ryan|bella|sarah|michael|george|...`, `--final`, `--no-render`.
 
-Nothing is published without you. `approve` refuses to run until the final file matches the current project. An approved video can be sent to channels you have connected: see [Uploading](UPLOADING.md).
+You decide in Setup, for each connected channel, whether a video waits for you. `approve` refuses to run until the final file matches the current project. See [Uploading](UPLOADING.md).
 
 ## Edit in plain English
 

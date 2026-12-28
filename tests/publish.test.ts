@@ -67,7 +67,8 @@ const { createApp } = await import('../src/dashboard/app'),
   { saveProject, loadProject } = await import('../src/core/store'),
   { contentKey, videoFile } = await import('../src/render'),
   { signInUrl, readAccounts } = await import('../src/publish/accounts'),
-  { uploads } = await import('../src/publish');
+  { uploads, uploadByRule } = await import('../src/publish'),
+  { wordsHash } = await import('../src/storytelling/review');
 const { app, jobs } = createApp();
 let server: http.Server, base: string, id: string;
 const video = Buffer.alloc(21 * 1024 * 1024, 'stickman ');
@@ -147,7 +148,7 @@ test('a sign-in that was not started here is refused, and one that was works onc
 });
 test('sign-ins never reach the page, and the file is private', async () => {
   const s = await call('GET', '/api/status');
-  assert.deepEqual(s.accounts, [{ id: 'youtube:UC1', platform: 'youtube', name: 'Why Is My Brain', auto: false }]);
+  assert.deepEqual(s.accounts, [{ id: 'youtube:UC1', platform: 'youtube', name: 'Why Is My Brain', rule: 'ask' }]);
   assert.doesNotMatch(JSON.stringify(s), /yt-token|yt-lasting|yt-secret|meta-secret/);
   if (process.platform !== 'win32')
     assert.equal(fs.statSync(path.join(dir, 'my-style', 'accounts.json')).mode & 0o777, 0o600);
@@ -306,9 +307,13 @@ test('one account that fails does not hide what is already online', async () => 
   assert.match(said, /^done: .*Brain Page\): public.*Not uploaded: Instagram \(@brain\): .*Bad token access_token=…/);
   assert.equal(uploads(id).filter((u) => u.platform === 'instagram').length, 1);
 });
-test('uploading by itself waits for approval, stays private, and is never offered for Instagram', async () => {
-  assert.match((await call('PUT', '/api/accounts/instagram:20', { auto: true })).error, /public at once/);
-  await call('PUT', '/api/accounts/facebook:10', { auto: true });
+test('uploading by itself after approval sends a draft when the owner chose that', async () => {
+  assert.match((await call('PUT', '/api/accounts/instagram:20', { rule: 'approved-private' })).error, /no private/);
+  assert.match((await call('PUT', '/api/accounts/tiktok:me', { rule: 'rendered-public' })).error, /only takes drafts/);
+  assert.match((await call('PUT', '/api/accounts/facebook:10', { rule: 'anything' })).error, /Choose when/);
+  await call('PUT', '/api/accounts/facebook:10', { rule: 'approved-private' });
+  const log = path.join(dir, 'projects', id, 'uploads.json');
+  fs.rmSync(log);
   const p = loadProject(id);
   p.script.title = 'A new title';
   // A wide video takes Facebook's other road, for ordinary Page videos.
@@ -326,7 +331,42 @@ test('uploading by itself waits for approval, stays private, and is never offere
     /published=false&unpublished_content_type=DRAFT/,
   );
 });
+test('an account can get videos without approval, but never one with something wrong, and only once', async () => {
+  await call('PUT', '/api/accounts/facebook:10', { rule: 'rendered-public' });
+  const p = loadProject(id),
+    log = path.join(dir, 'projects', id, 'uploads.json'),
+    go = (ok = true) => uploadByRule(p, 'rendered', () => {}, { ok });
+  p.status = 'rendered';
+  answer = meta;
+  seen.length = 0;
+  assert.equal(await go(), '', 'it is already there from the test before');
+  fs.rmSync(log);
+  assert.match(await go(false), /Not uploaded by itself, because some checks failed/);
+  p.review = undefined;
+  assert.match(await go(), /not compared with the sources/);
+  const review = (state: 'confirmed' | 'problem'): any => ({
+    at: '2026-12-28',
+    facts: [{ scene: p.scenes[0].id, says: 'x', state, note: '', quote: '', url: '' }],
+    scenes: p.scenes.map((s) => ({ scene: s.id, pull: 4, why: '', lost: '', words: wordsHash(s) })),
+    takeaway: '',
+    answered: true,
+    fixed: [],
+  });
+  p.review = review('problem');
+  assert.match(await go(), /found something wrong/);
+  assert.equal(seen.length, 0);
+  p.review = review('confirmed');
+  assert.match(await go(), /Brain Page\): public/);
+  assert.equal(await go(), '');
+  // The page itself cannot skip approval: only the owner's setting for the account can.
+  saveProject(p);
+  assert.match(
+    await upload({ accounts: ['facebook:10'], unseen: true, again: true }),
+    /Only a video you have approved/,
+  );
+});
 test('disconnecting forgets the sign-in', async () => {
+  await approve();
   await call('DELETE', '/api/accounts/youtube:UC1');
   assert.deepEqual(
     readAccounts().map((a) => a.platform),

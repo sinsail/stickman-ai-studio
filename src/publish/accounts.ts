@@ -20,12 +20,17 @@ export type Platform = keyof typeof PLATFORMS;
 /** Facebook and Instagram share one sign-in. */
 export type Login = 'youtube' | 'tiktok' | 'meta';
 
+/**
+ * When a video goes to this account, and who sees it. "ask" waits for a click, "approved" for the owner's approval,
+ * and "rendered" for nobody: the owner chose that for this account.
+ */
+export const RULES = ['ask', 'approved-private', 'approved-public', 'rendered-private', 'rendered-public'] as const;
+export type Rule = (typeof RULES)[number];
 export interface Account {
   id: string;
   platform: Platform;
   name: string;
-  /** Upload by itself as soon as the owner approves a video. Never offered for Instagram, which has no drafts. */
-  auto: boolean;
+  rule: Rule;
   /** The platform's own number for the channel, page or profile. */
   ref: string;
   token: string;
@@ -34,7 +39,7 @@ export interface Account {
   person?: string;
   expires?: number;
 }
-export type PublicAccount = Pick<Account, 'id' | 'platform' | 'name' | 'auto'>;
+export type PublicAccount = Pick<Account, 'id' | 'platform' | 'name' | 'rule'>;
 
 const GRAPH = 'https://graph.facebook.com/v27.0';
 const file = () => path.join(config.style, 'accounts.json');
@@ -52,7 +57,7 @@ function write(all: Account[]) {
   moveFile(`${file()}.tmp`, file());
 }
 export const publicAccounts = (): PublicAccount[] =>
-  readAccounts().map(({ id, platform, name, auto }) => ({ id, platform, name, auto }));
+  readAccounts().map(({ id, platform, name, rule }) => ({ id, platform, name, rule }));
 export const findAccount = (id: string) => {
   const a = readAccounts().find((x) => x.id === id);
   if (!a) throw new Error('That account is not connected any more. Connect it again in Setup.');
@@ -60,10 +65,13 @@ export const findAccount = (id: string) => {
 };
 const change = (id: string, values: Partial<Account>) =>
   write(readAccounts().map((a) => (a.id === id ? { ...a, ...values } : a)));
-export function setAuto(id: string, auto: boolean) {
-  if (auto && findAccount(id).platform === 'instagram')
-    throw new Error('Instagram has no drafts: an upload is public at once. So it always waits for your click.');
-  change(id, { auto });
+export function setRule(id: string, rule: Rule) {
+  if (!RULES.includes(rule)) throw new Error('Choose when videos go to this account.');
+  const { platform } = findAccount(id);
+  if (platform === 'instagram' && rule.endsWith('private'))
+    throw new Error('Instagram has no private uploads or drafts.');
+  if (platform === 'tiktok' && rule.endsWith('public')) throw new Error('TikTok only takes drafts from the studio.');
+  change(id, { rule });
 }
 /** Forget the sign-in here, and tell the platform to end it where it has a way to. */
 export async function disconnect(id: string) {
@@ -75,12 +83,12 @@ export async function disconnect(id: string) {
     );
 }
 /** Connecting an account again keeps its choice and replaces its sign-in. */
-function add(found: Omit<Account, 'auto'>[]) {
+function add(found: Omit<Account, 'rule'>[]) {
   const all = readAccounts();
   for (const f of found) {
     const old = all.find((a) => a.id === f.id);
     if (old) Object.assign(old, f);
-    else all.push({ ...f, auto: false });
+    else all.push({ ...f, rule: 'ask' });
   }
   write(all);
   return found.map((f) => f.name);
@@ -202,7 +210,7 @@ export async function finishSignIn(login: Login, q: { state?: string; code?: str
       `${GRAPH}/me/accounts?fields=id,name,access_token,instagram_business_account{id,username}&limit=100`,
       { headers: { authorization: `Bearer ${long.access_token}` } },
     );
-  const found: Omit<Account, 'auto'>[] = [];
+  const found: Omit<Account, 'rule'>[] = [];
   for (const g of pages.data ?? []) {
     if (!g.access_token) continue;
     // Tokens of pages made this way do not run out. The person's own does, after about 60 days.

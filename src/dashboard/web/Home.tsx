@@ -266,7 +266,12 @@ export const Home: React.FC<
         </section>
       )}
       {pitch ? (
-        <PitchPanel key={pitch.at} {...{ pitch, busy, fail, reload }} built={() => (typed = null)} />
+        <PitchPanel
+          key={pitch.at}
+          {...{ pitch, busy, fail, reload }}
+          accounts={status.accounts}
+          built={() => (typed = null)}
+        />
       ) : (
         <NewVideo {...shared} ideas={ideas} />
       )}
