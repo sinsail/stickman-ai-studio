@@ -68,24 +68,44 @@ Other useful commands, in the same folder:
 1. Type a topic and press **Make the video**.
 2. Pick one of three angles and five titles.
 3. Watch the preview. To change something, say it in plain English: "make the opening funnier".
-4. Press **Render final video**, watch it, and approve it. Upload it yourself, or [connect your channels](docs/UPLOADING.md) and let the studio send it.
+4. Press **Render final video**, watch it, and approve it.
+5. Upload it yourself, or [connect your channels](docs/UPLOADING.md) and let the studio send it.
 
 ## What it can do
 
-- **Find topics** people are searching for now, for the age group you choose
-- **Write scripts** with a strong opening line
-- **Check every script**: each statement is compared with its source, and a first-time viewer marks the dull parts, which are rewritten
-- **Speak** with free voices, or a free copy of your own voice
-- **Make** Shorts and long videos, up to 20 minutes
-- **Prepare** titles, tags, a description and three thumbnails
-- **Learn** from your YouTube numbers
+| Part | Features |
+|---|---|
+| **Ideas** | Finds topics people are searching for now, by age group and country. Offers three angles and five titles before anything is made |
+| **Script** | Follows your own rules, channel and writing style. Opens with one strong line, and gives you two other hooks to choose from |
+| **Fact check** | Compares every statement with its source, shows the proof, and lists what it could not prove |
+| **Attention check** | A first-time viewer marks dull or confusing scenes, and those are rewritten |
+| **Voices** | Free voices, two lifelike narrators, a free copy of your own voice, your own recording, or ElevenLabs |
+| **Animation** | 8 characters, over 130 props, 23 backgrounds and 15 kinds of diagram, all timed to the spoken words |
+| **Sound** | Built-in music and soft sound effects, or your own files |
+| **Editing** | Change anything in plain English, or scene by scene. Every version is kept, so you can always go back |
+| **Formats** | Shorts of 30 or 60 seconds, and long videos of 1 to 20 minutes. Two Shorts are suggested for every long video |
+| **Publishing** | Three thumbnails, titles, a description, tags and subtitle files |
+| **Uploading** | YouTube, Facebook, Instagram and TikTok, on as many accounts as you like, with or without your approval. Not tried with real accounts yet |
+| **Quality check** | Checks timing, subtitles, sound, picture and playback after every render |
+| **Results** | Learns from your YouTube numbers |
 
-You need a Claude account that includes Claude Code, or a Claude API key. ElevenLabs is optional.
+The checks miss things. Watch every video yourself before the public sees it.
+
+## What it uses
+
+| Tool | For | Cost |
+|---|---|---|
+| [Claude Code](https://code.claude.com/docs/en/setup) or the Claude API | Ideas, scripts, scenes, checks and edits | A Claude account that includes Claude Code, or an API key |
+| [Remotion](https://remotion.dev/license) | Drawing the animation | Free for individuals and small companies |
+| [FFmpeg](https://ffmpeg.org) | Joining picture and sound | Free |
+| Kokoro | The standard voices | Free, on your computer |
+| [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) | The lifelike narrators | Free, on your computer. 6 GB download |
+| [Chatterbox](https://github.com/resemble-ai/chatterbox) | Copying your voice | Free, on your computer |
+| Whisper and NeMo speech models | Timing each word and checking what was said | Free, on your computer |
+| ElevenLabs | Other voices, music and sounds | Optional, paid |
 
 ## More
 
-- [Full guide](docs/GUIDE.md): every feature, every command, keys and how it works
+- [Full guide](docs/GUIDE.md): every feature, command and setting, and how it works
 - [Uploading](docs/UPLOADING.md): connect YouTube, Facebook, Instagram and TikTok
 - [Before you publish](PUBLISHING.md): AI disclosure, voice permission and YouTube's rules
-
-Made with [Remotion](https://remotion.dev/license) (free for individuals and small companies), [Chatterbox](https://github.com/resemble-ai/chatterbox) and Kokoro voices.

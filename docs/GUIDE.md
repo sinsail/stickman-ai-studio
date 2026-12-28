@@ -2,6 +2,15 @@
 
 The short version is in the [README](../README.md).
 
+- [Use the studio](#use-the-studio)
+- [Use the command line](#use-the-command-line)
+- [Edit in plain English](#edit-in-plain-english)
+- [Your own voice, music and sounds](#your-own-voice-music-and-sounds)
+- [The quality check](#the-quality-check)
+- [How it works](#how-it-works)
+- [Keys and settings](#keys-and-settings)
+- [Good to know](#good-to-know)
+
 ## Use the studio
 
 Enter a topic, link or files, choose format and length, and press **Make the video**. You can stop at any time. If the connection drops or you reach a usage limit, the video waits under **Unfinished videos**, and **Carry on** continues without redoing what Claude already wrote.
@@ -41,9 +50,11 @@ Then, in the video:
 - **Edit**: say what to change, or switch to one of the other two opening hooks.
 - **Under the player**: play one scene, type new words, move, copy or delete it, or ask for a different version.
 - **Look**: style, subtitles, speed, narrator, your own voice recording, music.
-- **Publish**: thumbnails, three titles, tags and hashtags based on what people type into YouTube, and a description with chapters, sources and an AI disclosure, ready to paste.
+- **Publish**: upload to your channels, thumbnails, three titles, tags and hashtags based on what people type into YouTube, and a description with chapters, sources and an AI disclosure, ready to paste.
 - **Checks** and **Versions**: quality results, and every earlier version one click away.
 - **Render final video**, watch it, download it, approve it.
+
+**Upload to your channels** is on the **Setup** page. Connect YouTube, Facebook, Instagram or TikTok, with as many accounts as you like, and choose for each account when it gets your videos: only when you press Upload, after you approve, or as soon as a video is finished. [Uploading](UPLOADING.md) shows every step.
 
 Deleting a video moves it to `projects/.trash`. The studio answers only your own computer.
 
@@ -67,16 +78,22 @@ Deleting a video moves it to `projects/.trash`. The studio answers only your own
 | `npm run subtitles` | SRT and VTT files |
 | `npm run thumbnail` | Three thumbnails (`-- --new` for new ideas) |
 | `npm run voice -- --file me.wav` | Use your own narration (`--id 4` for one scene, `--clear` to go back) |
+| `npm run voice -- --copy me.wav` | Copy your voice from about 15 seconds of speech, then use `--voice my-voice` |
 | `npm run qc` | Quality check |
 | `npm run review` | Compare the script with its sources and find where viewers drift off. Add `-- --fix` to rewrite those scenes |
-| `npm run approve` | Copy the finished video to `renders/` |
+| `npm run approve` | Approve the finished video and copy it to `renders/`. Accounts set to "after I approve" get it now |
+| `npm run upload` | List your connected accounts |
+| `npm run upload -- --to youtube --see private` | Send an approved video. `--see private`, `unlisted` or `public`; `--again` to send it twice |
 | `npm run undo` / `redo` / `history` / `restore -- 3` | Every change is a version |
 | `npm run resume` | Carry on with a video that stopped halfway |
 | `npm run projects` | List projects. Add `--project <id>` to any command |
+| `npm start` | Open the studio in your browser. `npm run dashboard` does not open the browser |
+| `npm run setup` | Install the free voices. `-- --all` adds voice copying, `-- --lifelike` adds Aiden and Ryan |
+| `npm run doctor` | See what is installed and what is missing |
 
 Options for `video`: `--duration 30s|60s|3m|5m|8m|10m|15m|20m` (8 minutes unless you say otherwise), `--format short|long`, `--age everyone|kids|teens|young-adults|adults|older`, `--take "your own opinion"`, `--audience`, `--tone`, `--complexity simple|medium|deep`, `--style classic|notebook|pastel|bold`, `--voice aiden|ryan|bella|sarah|michael|george|...`, `--final`, `--no-render`.
 
-You decide in Setup, for each connected channel, whether a video waits for you. `approve` refuses to run until the final file matches the current project. See [Uploading](UPLOADING.md).
+`approve` refuses to run until the final file matches the current project. `render` also uploads the video when an account is set to get videos without approval.
 
 ## Edit in plain English
 
@@ -98,6 +115,20 @@ Claude picks the scenes your request is about, and only those are rewritten, re-
 
 Use only audio you have the rights to.
 
+## The quality check
+
+It runs by itself after every render, and with `npm run qc`. The results are under **Checks**.
+
+| What | Checks |
+|---|---|
+| **Timing** | Scene lengths, narration, subtitles and animation all match the spoken words |
+| **Picture** | Every prop, background and character exists, the size is right, and the file plays to the end without black or frozen parts |
+| **Sound** | Loudness is right for YouTube, and a second speech model listens to whether every word was said |
+| **Facts** | What the fact checker found wrong or could not prove |
+| **Holds attention** | Scenes where the first-time viewer drifted off |
+
+It does not see everything. A strange-looking picture or a badly said word can pass, so watch the whole video.
+
 ## How it works
 
 ```
@@ -111,6 +142,7 @@ topic / link / files
   audio            effects from the action, music from the mood, mastered to -14 LUFS
   render           one clip per scene, cached by content, joined by FFmpeg
   quality          timing, sync, assets, loudness, resolution, full playback
+  publish          uploads to connected accounts, by the rule you set for each
 ```
 
 Beats are pinned to words, not seconds. "The truck enters at *delivery truck*" stays true when you change the voice, the speed or your own recording.
@@ -120,8 +152,14 @@ Beats are pinned to words, not seconds. "The truck enters at *delivery truck*" s
 | `src/core/catalog.ts` | Every character, pose, prop, diagram, background and sound. Claude's instructions are generated from it |
 | `src/characters`, `src/components` | Artwork and Remotion components (`StickmanWalking`, `DiagramAnimation`, `CameraZoom`, ...) |
 | `src/video-editor`, `src/subtitles`, `src/thumbnail` | Plain-English editing, captions, thumbnails |
+| `src/research`, `src/scriptwriter`, `src/storytelling` | Ideas, sources, scripts, script rules, fact check, titles |
+| `src/voiceover`, `src/audio` | Voices and word timing, music and sound effects |
+| `src/render`, `src/quality` | Making the video file and checking it |
+| `src/publish` | Signing in and uploading |
 | `src/setup` | What is installed, installing voices, saving keys |
 | `src/cli`, `src/dashboard` | The two ways to use it. Both call `src/studio.ts` |
+| `config/script-rules.md` | The script rules every new studio starts with |
+| `my-style/` | Your channel, rules, voice and connected accounts. Never committed |
 | `config/studio.json` | Model and voice for each character |
 | `projects/<id>` | `project.json`, `script.md`, clips, audio, `history/`, `final.mp4` |
 
@@ -135,7 +173,7 @@ npm run check
 
 GitHub runs the same checks on Linux and Windows after each push. The **Test** workflow can also be started by hand from the Actions tab; it then sets the studio up on a new Windows machine and renders a whole video there.
 
-## Keys
+## Keys and settings
 
 Paste keys in **Setup**, or copy `.env.example` to `.env`. They are saved only in `.env`, never in a project or a log, and never shown again.
 
@@ -144,13 +182,29 @@ Paste keys in **Setup**, or copy `.env.example` to `.env`. They are saved only i
 | None | Claude Code writes, free voices on your computer speak, built-in music plays |
 | `ANTHROPIC_API_KEY` | Write with the Claude API instead of Claude Code |
 | `ELEVENLABS_API_KEY` | ElevenLabs voices, and optionally its music and sound effects |
+| `YOUTUBE_CLIENT_ID`, `YOUTUBE_CLIENT_SECRET` | Uploading to YouTube |
+| `META_APP_ID`, `META_APP_SECRET` | Uploading to Facebook and Instagram. `META_LOGIN_CONFIG_ID` only for "Facebook Login for Business" |
+| `TIKTOK_CLIENT_KEY`, `TIKTOK_CLIENT_SECRET` | Uploading to TikTok |
+
+Other settings for `.env`. You do not need any of them:
+
+| Setting | What it does |
+|---|---|
+| `STUDIO_LLM` | Who writes: `auto`, `claude-code`, `anthropic` or `offline` |
+| `STUDIO_MODEL`, `STUDIO_EFFORT` | Which Claude model, and how hard it thinks: `low`, `medium` or `high` |
+| `STUDIO_AUDIO=elevenlabs` | Music and sound effects from ElevenLabs too. This costs credits |
+| `ELEVENLABS_MODEL` | Another ElevenLabs voice model |
+| `PORT` | Another address for the studio, such as `4400`. Redirect addresses for uploading change with it |
+| `STUDIO_CONCURRENCY` | How many frames are drawn at once. Lower it if your computer struggles |
+| `STUDIO_BROWSER` | The path of the Chrome that draws the frames |
+| `STUDIO_PROJECTS_DIR`, `STUDIO_RENDERS_DIR`, `STUDIO_MODELS_DIR`, `STUDIO_STYLE_DIR` | Keep these folders somewhere else, such as a bigger disk |
 
 Instead of a Claude key you can sign in with `ant auth login` ([ant CLI](https://platform.claude.com/docs/en/cli-sdks-libraries/cli/quickstart)) and set `STUDIO_LLM=anthropic`. API requests turn on Claude's server-side fallback, so a declined request is retried on another model. The default API model needs 30-day data retention on your account; choose another with `STUDIO_MODEL`.
 
 ## Good to know
 
 - To suggest ideas, titles and tags, the studio sends the channel subject, topic and working title to Google's public search suggestions. Nothing else goes there.
-- Read `script.md` before you publish. Facts are labelled by where they came from, but nobody has checked them for you.
+- Read `script.md` before you publish. Claude has compared the facts with their sources, but it can be wrong, and no person has checked them.
 - A 60-second Short takes a few minutes to write, and rendering runs at roughly half to full speed of playback on four cores. Later renders only redraw what changed.
 - Without Claude you can still make a rough draft from a source file, use the sample, change settings and render. New topics and scene rewrites need Claude.
 - [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS), the lifelike narrator, is Apache 2.0 licensed.

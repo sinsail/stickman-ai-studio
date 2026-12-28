@@ -1,15 +1,15 @@
 # Rules before you publish
 
-Go through this list for every video. If an answer is "no", fix it before you upload. The studio does not check these for you.
+Go through this list for every video. If an answer is "no", fix it before you upload. The studio checks facts, sound and picture, but it cannot answer these questions for you. If you let it upload without your approval, nobody answers them before the video is online.
 
 This is a working checklist, not legal advice. YouTube changes its rules, so read the linked pages now and then. Last reviewed: December 2026.
 
 ## The five checks
 
 - [ ] **1. Metadata scan.** Have I included "synthetic" or "AI-generated" in the video metadata?
-  Put a line in the description, such as "Animation and narration are AI-generated", and answer the "AI use" question in YouTube Studio truthfully.
+  Put a line in the description, such as "Animation and narration are AI-generated" (the studio's description already has one), and answer the "AI use" question in YouTube Studio truthfully.
 - [ ] **2. Watermark check.** Are the native provenance markers from my AI video engine intact?
-  Never remove or try to hide them. Chatterbox puts an inaudible watermark in its speech. Upload the studio's own final file, because heavy re-editing can damage it.
+  Never remove or try to hide them. The studio adds none of its own, so the line in the description is what tells viewers. If you use a voice, picture or clip from another service, leave its markers in.
 - [ ] **3. Voice licensing.** Do I have a commercial license for the specific AI voice clone used?
   For a cloned voice, use your own, or get written permission from the person that covers commercial use. For a paid service, check that your plan allows it.
 - [ ] **4. Fair use audit.** Does my script avoid significant plagiarism of human-authored news articles?
