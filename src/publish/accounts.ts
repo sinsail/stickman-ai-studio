@@ -45,7 +45,9 @@ const GRAPH = 'https://graph.facebook.com/v27.0';
 const file = () => path.join(config.style, 'accounts.json');
 export function readAccounts(): Account[] {
   try {
-    return JSON.parse(fs.readFileSync(file(), 'utf8'));
+    const all: (Account & { auto?: boolean })[] = JSON.parse(fs.readFileSync(file(), 'utf8'));
+    // Accounts connected with the first version had a tick, "upload after I approve", instead of a rule.
+    return all.map(({ auto, ...a }) => ({ ...a, rule: a.rule ?? (auto ? 'approved-private' : 'ask') }));
   } catch (e) {
     if ((e as NodeJS.ErrnoException).code === 'ENOENT') return [];
     throw new Error('my-style/accounts.json cannot be read. Delete that file and connect your accounts again.');

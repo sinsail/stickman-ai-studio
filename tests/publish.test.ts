@@ -153,6 +153,19 @@ test('sign-ins never reach the page, and the file is private', async () => {
   if (process.platform !== 'win32')
     assert.equal(fs.statSync(path.join(dir, 'my-style', 'accounts.json')).mode & 0o777, 0o600);
 });
+test('an account connected with the first version keeps working and keeps its choice', async () => {
+  const file = path.join(dir, 'my-style', 'accounts.json'),
+    now = fs.readFileSync(file, 'utf8'),
+    [{ rule: _, ...old }] = JSON.parse(now);
+  for (const [auto, rule] of [
+    [true, 'approved-private'],
+    [false, 'ask'],
+  ] as const) {
+    fs.writeFileSync(file, JSON.stringify([{ ...old, auto }]));
+    assert.equal((await call('GET', '/api/status')).accounts[0].rule, rule);
+  }
+  fs.writeFileSync(file, now);
+});
 test('nothing is uploaded before the owner approves', async () => {
   seen.length = 0;
   assert.match(await upload({ accounts: ['youtube:UC1'], visibility: 'public' }), /Only a video you have approved/);
