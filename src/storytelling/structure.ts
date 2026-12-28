@@ -1,4 +1,5 @@
 /** Pacing maths and the retention rules every script is checked against. */
+import { LIFELIKE } from '../core/catalog';
 import type { ProjectInput, ScriptDraft, ScriptScene, Settings } from '../core/schema';
 import { audienceNote } from './audience';
 import { APPROACHES } from './formats';
@@ -10,9 +11,10 @@ export interface Plan {
   wordsPerScene: [number, number];
   reHookEvery: string;
 }
-export function planFor(seconds: number, format: Settings['format']): Plan {
+export function planFor(seconds: number, format: Settings['format'], narrator = ''): Plan {
   // Measured on finished videos with the bundled narrator: scene pauses and jokes bring speech down to about 2.35 words per second.
-  const words = Math.round(seconds * 2.35),
+  // A lifelike narrator takes the time a person takes, about 2.
+  const words = Math.round(seconds * (LIFELIKE.includes(narrator.toLowerCase()) ? 2.05 : 2.35)),
     per: [number, number] = format === 'short' ? [10, 22] : [16, 34];
   const mid = (per[0] + per[1]) / 2,
     n = words / mid;

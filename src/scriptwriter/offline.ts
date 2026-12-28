@@ -10,7 +10,7 @@ const STOP = new Set(
 export function draftFromText(input: ProjectInput, settings: Settings, sources: Source[]): ScriptDraft {
   const text = sources.map((s) => s.text).join('\n'),
     title = input.topic || sources[0].title,
-    plan = planFor(input.duration, settings.format);
+    plan = planFor(input.duration, settings.format, settings.voice.narrator);
   const sents =
     text
       .replace(/\s+/g, ' ')

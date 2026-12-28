@@ -439,8 +439,9 @@ test('a lifelike narrator says neighbouring lines together, and stops at pauses 
     by = (narrator: string) => ({ settings: { voice: { narrator } } }) as never;
   assert.deepEqual(passages(by('Aiden'), scene), [[0, 1], [2], [3], [4, 5]]);
   assert.equal(passages(by('michael'), scene).length, 6);
-  assert.match(direction(['curious', 'curious', 'playful']), /curious.*, then amused/);
-  assert.equal(direction(['warm', 'warm']).includes('then'), false);
+  assert.equal(direction(['curious', 'playful']), direction(['neutral']), 'feelings make the narrator overact');
+  assert.match(direction(['whisper', 'whisper']), /whisper/);
+  assert.doesNotMatch(direction(['whisper', 'warm']), /whisper/);
   assert.deepEqual(
     groups([{ text: 'aaa' }, { text: 'a' }, { text: 'aa' }], 2).map((g) => g.map((x) => x.text.length)),
     [[1, 2], [3]],
@@ -618,4 +619,19 @@ test('a number written in digits counts as said', async () => {
   const { missingWords } = await import('../src/voiceover/align');
   assert.deepEqual(missingWords('I walked forty-nine miles.', 'I walked 49 miles.'), []);
   assert.deepEqual(missingWords('I walked forty-nine miles.', 'I walked miles.'), ['fortynine']);
+});
+test('long silences are trimmed without touching the voice', async () => {
+  const { trimPauses } = await import('../src/audio/pcm');
+  const rate = 24000,
+    tone = (seconds: number) =>
+      Float32Array.from({ length: seconds * rate }, (_, i) => 0.3 * Math.sin((i / rate) * 2 * Math.PI * 200)),
+    clip = (gap: number) => Float32Array.from([...tone(1), ...new Float32Array(gap * rate), ...tone(1)]);
+  assert.equal(trimPauses(clip(0.3), rate).length, clip(0.3).length, 'a short pause stays as it is');
+  const out = trimPauses(clip(1), rate);
+  assert.ok(Math.abs(out.length / rate - 2.42) < 0.03, `${out.length / rate} s`);
+  assert.deepEqual(out.slice(0, rate), tone(1), 'the first words are untouched');
+  assert.deepEqual(out.slice(-rate), tone(1), 'and so are the next ones');
+});
+test('a lifelike narrator gets a shorter script instead of being sped up', () => {
+  assert.ok(planFor(60, 'short', 'Aiden').words < planFor(60, 'short').words);
 });

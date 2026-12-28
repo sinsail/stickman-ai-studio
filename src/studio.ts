@@ -24,7 +24,7 @@ import { APPROACHES } from './storytelling/formats';
 import { writePackaging, type Packaging } from './storytelling/packaging';
 import { youtubeDetails } from './storytelling/youtube';
 import { exportSubtitles } from './subtitles/export';
-import { ensureVoices, pickProvider } from './voiceover';
+import { ensureVoices, hasSlowVoice, pickProvider } from './voiceover';
 
 const draftsDir = () => path.join(config.projects, '.drafts');
 export interface Draft {
@@ -185,7 +185,10 @@ async function build(
   let review: Review | undefined;
   if (brain() !== 'offline')
     try {
-      const o = await reviewScript({ script, research: r.data, input, format: settings.format }, report);
+      const o = await reviewScript(
+        { script, research: r.data, input, format: settings.format, narrator: settings.voice.narrator },
+        report,
+      );
       ({ script, review } = o);
       r.data = o.research;
     } catch (e) {
@@ -255,6 +258,7 @@ export async function reviewProject(p: Project, report: Report) {
       research: p.research ?? Research.parse({}),
       input: p.input,
       format: p.settings.format,
+      narrator: p.settings.voice.narrator,
     },
     report,
     { rounds: 0 },
@@ -291,7 +295,9 @@ async function fitDuration(p: Project, report: Report) {
     want = p.input.duration,
     r = have / want;
   if (pickProvider(p) === 'silent' || (r > 0.93 && r < (p.settings.format === 'short' ? 1.01 : 1.07))) return;
-  const speed = Math.round(Math.min(1.14, Math.max(0.93, r * (r > 1 ? 1.01 : 1))) * 100) / 100;
+  // Changing the pace of a finished recording is what makes a lifelike voice sound generated, so it is barely touched.
+  const [slowest, fastest] = hasSlowVoice(p) ? [0.97, 1.05] : [0.93, 1.14],
+    speed = Math.round(Math.min(fastest, Math.max(slowest, r * (r > 1 ? 1.01 : 1))) * 100) / 100;
   if (speed === 1) return;
   report({ stage: 'voice', message: `Narration is ${have.toFixed(0)} s for a ${want} s video, adjusting pace` });
   p.settings.voice.speed = speed;

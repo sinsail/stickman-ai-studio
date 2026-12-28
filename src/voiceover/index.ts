@@ -7,7 +7,7 @@ import { checkCancelled } from '../core/job';
 import type { Report } from '../core/progress';
 import type { Project, Scene, VoiceTake, Word } from '../core/schema';
 import { hash, projectDir } from '../core/store';
-import { bounds, decode, resample, rmsOf, SR, writeWav } from '../audio/pcm';
+import { bounds, decode, resample, rmsOf, SR, trimPauses, writeWav } from '../audio/pcm';
 import { estimateWords, tokenize } from '../animation-engine/cues';
 import { alignWords, scriptWords } from './align';
 import { ACTORS, actorSpeech, castActor, direction, isActor, type Passage, rehearse } from './actor';
@@ -74,7 +74,7 @@ const spoken = (s: string) =>
     .replace(/…/g, '...')
     .trim();
 const narratorId = (name: string) =>
-  name === MY_VOICE ? `${MY_VOICE}:${myVoiceId()}` : isActor(name) ? `actor1:${name.toLowerCase()}` : name;
+  name === MY_VOICE ? `${MY_VOICE}:${myVoiceId()}` : isActor(name) ? `actor2:${name.toLowerCase()}` : name;
 export const textKey = (s: Scene) => hash(s.lines.map((l) => [l.speaker, l.text]));
 export function takeHash(p: Project, s: Scene, provider: Provider) {
   const v = p.settings.voice;
@@ -86,7 +86,7 @@ export function takeHash(p: Project, s: Scene, provider: Provider) {
     s.lines.map((l) =>
       l.speaker === 'narrator'
         ? narratorId(v.narrator)
-        : `${isActor(v.narrator) && provider !== 'silent' ? 'actor1:' : ''}${roleOf(s, l.speaker)}`,
+        : `${isActor(v.narrator) && provider !== 'silent' ? 'actor2:' : ''}${roleOf(s, l.speaker)}`,
     ),
     v.speed,
     p.settings.format,
@@ -149,10 +149,8 @@ async function speakLines(
   if (narrator && chosen === MY_VOICE) pcm = await cloneSpeech(spoken(l.text), speed, s.take);
   else if (isActor(chosen)) {
     const q = passage(p, s, lines),
-      tuned = await stretch(
-        (await actorSpeech(q)).pcm,
-        (p.settings.voice.speed * (p.settings.format === 'short' ? 1.05 : 1)) / q.pitch,
-      );
+      take = await actorSpeech(q),
+      tuned = await stretch(trimPauses(take.pcm, take.rate), p.settings.voice.speed / q.pitch);
     pcm = q.pitch === 1 ? tuned : resample(tuned, SR * q.pitch, SR);
   } else if (provider === 'elevenlabs') {
     const id = narrator && chosen ? chosen : config.elevenlabs.voices[role];
@@ -433,7 +431,7 @@ export async function voiceSample(name: string): Promise<string> {
     return path.resolve(file);
   }
   if (isActor(name)) {
-    const file = path.join(config.cache, 'voices', `actor1-${name.toLowerCase()}.wav`);
+    const file = path.join(config.cache, 'voices', `actor2-${name.toLowerCase()}.wav`);
     if (!fs.existsSync(file)) {
       const q = { voice: name.toLowerCase(), text: ACTOR_SAMPLE, how: direction(['curious', 'playful']), take: 0 },
         { pcm } = await actorSpeech(q);

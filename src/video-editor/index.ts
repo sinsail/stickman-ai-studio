@@ -251,6 +251,7 @@ export async function improveScript(before: Project, report: Report): Promise<Ed
       research: p.research ?? Research.parse({}),
       input: p.input,
       format: p.settings.format,
+      narrator: p.settings.voice.narrator,
     },
     report,
     { known: read && !read.changed.length ? p.review : undefined },

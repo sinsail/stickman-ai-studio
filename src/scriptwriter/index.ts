@@ -34,7 +34,7 @@ VOICE
 - Plain spoken language for the age group in the brief: short sentences, concrete nouns, "you". One idea per sentence.
 - Write for the ear, the way a person tells a friend something surprising: contractions, a mix of very short and longer sentences, a question or a plain reaction where one would really come ("That's the weird part."). Read each line aloud in your head; if nobody would say it like that, rewrite it. No "um" or other filler, because every word is also shown as a subtitle.
 - Funny because it is specific and true, never because it is random. Understatement beats exclamation marks.
-- Written for the ear. Contractions, fragments, rhythm. Spell numbers and symbols the way they are said ("ninety percent", not "90%").
+- Let sentences flow into each other the way talk does, joined with "so", "but", "because" and "which". A fragment lands once in a while; never put two in a row, because the narrator stops at every full stop and a row of stops sounds like a machine. Spell numbers and symbols the way they are said ("ninety percent", not "90%").
 - No greeting, no "in this video", no "let's dive in", no summary of what is coming.
 
 GET TO THE POINT
@@ -102,7 +102,7 @@ export async function writeScript(
   report: Report,
 ): Promise<ScriptDraft> {
   const system = [SYSTEM, creatorGuide()].filter(Boolean).join('\n\n'),
-    plan = planFor(input.duration, settings.format),
+    plan = planFor(input.duration, settings.format, settings.voice.narrator),
     brief = `${TONE(input)}\nFormat: ${formatNote(settings, input.duration)}\n\n${factSheet(r)}\n\n${pastVideos()}`;
   if (plan.chapters === 1) {
     report({ stage: 'script', message: 'Writing hooks and narration' });

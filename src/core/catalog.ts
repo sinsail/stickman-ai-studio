@@ -484,3 +484,6 @@ export const CAST: Record<
     doc: 'quick, sceptical friend with a ponytail.',
   },
 };
+
+/** Narrators that talk like a person. They are never sped up, so their scripts are planned shorter instead. */
+export const LIFELIKE = ['aiden', 'ryan'];

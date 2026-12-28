@@ -6,7 +6,7 @@ import path from 'node:path';
 import { createInterface } from 'node:readline';
 import { fileURLToPath } from 'node:url';
 import { tokenize } from '../../animation-engine/cues';
-import type { Emotion } from '../../core/catalog';
+import { type Emotion, LIFELIKE } from '../../core/catalog';
 import { config } from '../../core/config';
 import { Cancelled, checkCancelled, jobContext } from '../../core/job';
 import { stopTree } from '../../core/platform';
@@ -17,7 +17,7 @@ import { missingWords } from '../align';
 import { hasModel, hear, transcribe } from '../local';
 import { keepTake, readTake, takeFile, tidyTakes } from '../takes';
 
-export const ACTORS = ['aiden', 'ryan'];
+export const ACTORS = LIFELIKE;
 export const isActor = (name: string) => ACTORS.includes(name.toLowerCase());
 export const ACTOR = {
   size: '6 GB',
@@ -58,10 +58,14 @@ const FEEL: Record<Emotion, string> = {
   urgent: 'urgent and quick',
   sarcastic: 'dry and teasing',
 };
-/** The stage direction for a passage. Its feelings follow the order in which the script changes them. */
+/**
+ * The stage direction for the narrator. Asking for feelings or a "surprising story" makes the model overact: long stops
+ * and a voice that swings up and down. The words carry the feeling, so only a whisper is asked for.
+ */
 export function direction(emotions: Emotion[]) {
-  const feel = emotions.filter((e, i) => e !== emotions[i - 1]).map((e) => FEEL[e]);
-  return `Talk like a friend telling a surprising story across the table, with natural breaths, small pauses and changing speed. Sound ${feel.join(', then ')}. Never sound like an announcer or like you are reading.`;
+  const calm =
+    'Speak at a normal conversational speed, relaxed and matter-of-fact, like someone chatting on a podcast. Keep the sentences flowing into each other with short pauses. Underplay everything.';
+  return emotions.length && emotions.every((e) => e === 'whisper') ? `${calm} Almost whisper.` : calm;
 }
 /** Who plays the other characters when the narrator is lifelike. The host is played by the narrator's opposite number. */
 const ROLES: Record<string, { voice: string; as: string; pitch: number }> = {

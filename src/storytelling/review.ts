@@ -32,6 +32,7 @@ export interface Subject {
   research: Research;
   input: ProjectInput;
   format: Settings['format'];
+  narrator?: string;
 }
 
 const spoken = (s: Words) =>
@@ -367,7 +368,7 @@ function without(script: ScriptDraft, id: string): ScriptDraft {
 }
 async function rewrite(v: Subject, notes: Notes, mistaken: Set<string>, report: Report): Promise<ScriptDraft> {
   const { scenes } = v.script,
-    plan = planFor(v.input.duration, v.format),
+    plan = planFor(v.input.duration, v.format, v.narrator),
     known = new Set(lintScript(v.script, plan, 99)),
     place = (fixes: z.infer<typeof Fixes>['fixes']): ScriptDraft => ({
       ...v.script,

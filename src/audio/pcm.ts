@@ -102,3 +102,39 @@ export const rmsOf = (x: Float32Array) => {
   for (let i = 0; i < x.length; i++) s += x[i] * x[i];
   return Math.sqrt(s / Math.max(1, x.length));
 };
+/** Shortens long silences inside speech, the way an editor trims a recording. The voice itself is not touched. */
+export function trimPauses(pcm: Float32Array, rate: number, longest = 0.42): Float32Array {
+  const W = Math.round(rate * 0.01),
+    level = Array.from({ length: Math.ceil(pcm.length / W) }, (_, i) => rmsOf(pcm.subarray(i * W, (i + 1) * W))),
+    quiet = Math.max(1e-4, Math.max(0, ...level) * 0.02),
+    keep = Math.round((longest * rate) / W),
+    fade = 2 * W,
+    parts: Float32Array[] = [];
+  let from = 0;
+  for (let i = 0, start = -1; i <= level.length; i++) {
+    if (i < level.length && level[i] < quiet) {
+      if (start < 0) start = i;
+      continue;
+    }
+    // Only between words: the silence before the first and after the last one is handled elsewhere.
+    if (start > 0 && i < level.length && i - start > keep + 4) {
+      const cut = (start + Math.ceil(keep * 0.6)) * W,
+        on = (i - Math.floor(keep * 0.4)) * W,
+        head = pcm.slice(from, cut);
+      // The end of what stays melts into what follows, so the cut is not heard as a click.
+      for (let k = 0; k < fade; k++)
+        head[head.length - fade + k] = (head[head.length - fade + k] * (fade - k) + pcm[on - fade + k] * k) / fade;
+      parts.push(head);
+      from = on;
+    }
+    start = -1;
+  }
+  parts.push(pcm.slice(from));
+  const out = new Float32Array(parts.reduce((n, x) => n + x.length, 0));
+  let o = 0;
+  for (const x of parts) {
+    out.set(x, o);
+    o += x.length;
+  }
+  return out;
+}
