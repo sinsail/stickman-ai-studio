@@ -42,17 +42,15 @@ function credits(p: Project) {
 export function youtubeDetails(p: Project) {
   const chapters = chapterList(p),
     links = credits(p);
-  const nepali = p.input.language === 'ne';
   const ownVoice = p.scenes.every((s) => p.voices[s.id]?.provider === 'recording');
   const text = [
     p.script.description,
     !/\b(is|are) AI[- ](made|generated)\b/i.test(p.script.description) &&
-      (nepali ? `${ownVoice ? 'यो भिडियोको एनिमेसन' : 'यो भिडियोको एनिमेसन र आवाज'} एआईले बनाएको हो। ` : '') +
-        (ownVoice ? 'The animation is AI-generated.' : 'Animation and narration are AI-generated.'),
+      (ownVoice ? 'The animation is AI-generated.' : 'Animation and narration are AI-generated.'),
     p.script.hashtags.join(' '),
-    chapters.length && `${nepali ? 'अध्यायहरू' : 'Chapters'}\n${chapters.join('\n')}`,
+    chapters.length && `Chapters\n${chapters.join('\n')}`,
     links.length &&
-      `${nepali ? 'स्रोतहरू' : 'Sources'}\n${links.map((s) => `${cleanTitle(s.title) || new URL(s.url).host}: ${s.url}`).join('\n')}`,
+      `Sources\n${links.map((s) => `${cleanTitle(s.title) || new URL(s.url).host}: ${s.url}`).join('\n')}`,
   ]
     .filter(Boolean)
     .join('\n\n');

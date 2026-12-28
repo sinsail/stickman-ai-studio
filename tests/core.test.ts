@@ -436,7 +436,7 @@ test('a lifelike narrator says neighbouring lines together, and stops at pauses 
         line('narrator', 'Six.'),
       ],
     } as never,
-    by = (narrator: string) => ({ input: { language: 'en' }, settings: { voice: { narrator } } }) as never;
+    by = (narrator: string) => ({ settings: { voice: { narrator } } }) as never;
   assert.deepEqual(passages(by('Aiden'), scene), [[0, 1], [2], [3], [4, 5]]);
   assert.equal(passages(by('michael'), scene).length, 6);
   assert.match(direction(['curious', 'curious', 'playful']), /curious.*, then amused/);

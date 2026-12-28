@@ -27,35 +27,8 @@ export const MODELS = {
     what: 'transcript check',
   },
 } as const;
-/** Only needed for videos in Nepali, so it is a download of its own. */
-export const NEPALI_MODELS = {
-  nepali: {
-    dir: 'vits-piper-ne_NP-google-medium',
-    need: 'ne_NP-google-medium.onnx',
-    url: 'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-ne_NP-google-medium.tar.bz2',
-    size: '67 MB',
-    what: 'Nepali voices',
-  },
-  nepaliMan: {
-    dir: 'vits-piper-ne_NP-chitwan-medium',
-    need: 'ne_NP-chitwan-medium.onnx',
-    url: 'https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/vits-piper-ne_NP-chitwan-medium.tar.bz2',
-    size: '67 MB',
-    what: 'the Nepali male voice',
-  },
-  nepaliEar: {
-    dir: 'sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-int8-2025-11-12',
-    need: 'model.int8.onnx',
-    url: 'https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-omnilingual-asr-1600-languages-300M-ctc-int8-2025-11-12.tar.bz2',
-    size: '293 MB',
-    what: 'Nepali word timing',
-  },
-} as const;
-const ALL = { ...MODELS, ...NEPALI_MODELS };
-export type ModelName = keyof typeof ALL;
-export const modelPath = (m: ModelName, f = '') => path.join(config.models, ALL[m].dir, f);
-export const hasModel = (m: ModelName) => fs.existsSync(modelPath(m, ALL[m].need));
-export const hasNepali = () => (Object.keys(NEPALI_MODELS) as ModelName[]).every(hasModel);
+export const modelPath = (m: keyof typeof MODELS, f = '') => path.join(config.models, MODELS[m].dir, f);
+export const hasModel = (m: keyof typeof MODELS) => fs.existsSync(modelPath(m, MODELS[m].need));
 
 const require = createRequire(import.meta.url);
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -84,64 +57,6 @@ export async function kokoro(text: string, sid: number, speed: number): Promise<
     ? await tts.generateAsync({ text, sid, speed, enableExternalBuffer: false })
     : tts.generate({ text, sid, speed, enableExternalBuffer: false });
   return { pcm: a.samples, rate: a.sampleRate };
-}
-const piper: any = {};
-/** One of the free Nepali voices. */
-export async function nepali(
-  text: string,
-  model: 'nepali' | 'nepaliMan',
-  sid: number,
-  speed: number,
-): Promise<{ pcm: Float32Array; rate: number }> {
-  piper[model] ??= new (sherpa().OfflineTts)({
-    model: {
-      vits: {
-        model: modelPath(model, NEPALI_MODELS[model].need),
-        tokens: modelPath(model, 'tokens.txt'),
-        dataDir: modelPath(model, 'espeak-ng-data'),
-      },
-      numThreads: threads,
-      provider: 'cpu',
-      debug: false,
-    },
-    maxNumSentences: 1,
-  });
-  const a = await piper[model].generateAsync({ text, sid, speed, enableExternalBuffer: false });
-  return { pcm: a.samples, rate: a.sampleRate };
-}
-let ear: any;
-/** Hears Nepali, letter by letter, with the time of each. */
-export async function hearNepali(pcm: Float32Array, rate: number): Promise<HeardWord[]> {
-  ear ??= new (sherpa().OfflineRecognizer)({
-    featConfig: { sampleRate: 16000, featureDim: 80 },
-    modelConfig: {
-      omnilingual: { model: modelPath('nepaliEar', 'model.int8.onnx') },
-      tokens: modelPath('nepaliEar', 'tokens.txt'),
-      numThreads: threads,
-      provider: 'cpu',
-      debug: 0,
-    },
-  });
-  const st = ear.createStream();
-  st.acceptWaveform({ samples: pcm, sampleRate: rate });
-  if (ear.decodeAsync) await ear.decodeAsync(st);
-  else ear.decode(st);
-  const r = ear.getResult(st) as { tokens: string[]; timestamps: number[] },
-    out: HeardWord[] = [];
-  let fresh = true;
-  r.tokens.forEach((c, i) => {
-    const t = r.timestamps[i];
-    if (!c.trim()) fresh = true;
-    else if (fresh) {
-      out.push({ w: c, s: t, e: t + 0.12 });
-      fresh = false;
-    } else {
-      const w = out.at(-1)!;
-      w.w += c;
-      w.e = t + 0.12;
-    }
-  });
-  return out;
 }
 export interface HeardWord {
   w: string;

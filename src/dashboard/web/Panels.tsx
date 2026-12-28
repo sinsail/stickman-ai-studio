@@ -148,7 +148,6 @@ export const LookPanel: React.FC<PanelProps> = ({ view, status, busy, run }) => 
       <VoicePicker
         status={status}
         value={st.voice.narrator}
-        language={view.project.input.language}
         disabled={busy}
         onChange={(narrator) => set({ voice: { narrator } })}
       />

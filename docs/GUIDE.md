@@ -6,7 +6,6 @@ The short version is in the [README](../README.md).
 - [Use the command line](#use-the-command-line)
 - [Edit in plain English](#edit-in-plain-english)
 - [Your own voice, music and sounds](#your-own-voice-music-and-sounds)
-- [Videos in Nepali](#videos-in-nepali)
 - [The quality check](#the-quality-check)
 - [How it works](#how-it-works)
 - [Keys and settings](#keys-and-settings)
@@ -89,10 +88,10 @@ Deleting a video moves it to `projects/.trash`. The studio answers only your own
 | `npm run resume` | Carry on with a video that stopped halfway |
 | `npm run projects` | List projects. Add `--project <id>` to any command |
 | `npm start` | Open the studio in your browser. `npm run dashboard` does not open the browser |
-| `npm run setup` | Install the free voices. `-- --all` adds voice copying, `-- --lifelike` adds Aiden and Ryan, `-- --nepali` adds the Nepali voices |
+| `npm run setup` | Install the free voices. `-- --all` adds voice copying, `-- --lifelike` adds Aiden and Ryan |
 | `npm run doctor` | See what is installed and what is missing |
 
-Options for `video`: `--language en|ne`, `--duration 30s|60s|3m|5m|8m|10m|15m|20m` (8 minutes unless you say otherwise), `--format short|long`, `--age everyone|kids|teens|young-adults|adults|older`, `--take "your own opinion"`, `--audience`, `--tone`, `--complexity simple|medium|deep`, `--style classic|notebook|pastel|bold`, `--voice aiden|ryan|bella|sarah|michael|george|...`, `--final`, `--no-render`.
+Options for `video`: `--duration 30s|60s|3m|5m|8m|10m|15m|20m` (8 minutes unless you say otherwise), `--format short|long`, `--age everyone|kids|teens|young-adults|adults|older`, `--take "your own opinion"`, `--audience`, `--tone`, `--complexity simple|medium|deep`, `--style classic|notebook|pastel|bold`, `--voice aiden|ryan|bella|sarah|michael|george|...`, `--final`, `--no-render`.
 
 `approve` refuses to run until the final file matches the current project. `render` also uploads the video when an account is set to get videos without approval.
 
@@ -110,24 +109,11 @@ Claude picks the scenes your request is about, and only those are rewritten, re-
 
 - **A lifelike narrator**: press **Install the lifelike narrator** on the **Setup** page, or run `npm run setup -- --lifelike`. New videos then use **Aiden**, and **Ryan** is under Narrator too. They use [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS), which is free, runs on your computer and is told how each part should feel. It is a 6 GB download, wants 16 GB of memory, and is slow: from about as long as the finished speech on a fast processor to several times that on an ordinary laptop. The other characters get lifelike voices of their own at the same time, and **Say it differently** in the scene editor records a scene again with another reading.
 - **A free copy of your voice**: on the **Setup** page, read a short passage aloud and press **Make my voice**. The first time it downloads about 730 MB. Then choose **My own voice** under Narrator, and it reads every script. It runs on your computer with [Chatterbox Turbo](https://huggingface.co/ResembleAI/chatterbox-turbo-ONNX), needs no graphics card, and your recording stays in `my-style/`, which is never committed. Narration takes about twice as long as the finished speech, and the studio listens to every line and speaks it again if words went missing. English only. Copy only your own voice, or one whose owner said yes.
-- **Reading it yourself**: record the whole script (`projects/<id>/script.md`) in one take. It is cut into scenes and every word is timed, so animation and subtitles follow you. English and Nepali.
+- **Reading it yourself**: record the whole script (`projects/<id>/script.md`) in one take. It is cut into scenes and every word is timed, so animation and subtitles follow you. English only.
 - **Music**: choose a file under **Look**, or put `assets/music/playful.mp3` (any mood name) for all videos.
 - **Sound effects** are kept few and soft: only falls, impacts, jokes and scene changes make a sound. The **Sound effects** slider on a video turns them up, down or off. `assets/sounds/thud.mp3` replaces the built-in `thud`. Names are in `src/core/catalog.ts`.
 
 Use only audio you have the rights to.
-
-## Videos in Nepali
-
-1. On the **Setup** page, press **Install the Nepali voices**, or run `npm run setup -- --nepali`. It is a 430 MB download and free.
-2. For a new video, choose **Nepali** under **Language**. In the terminal, add `--language ne`.
-
-Type the topic in English or Nepali. The script, titles, description, subtitles and on-screen words are then written in Nepali. The three angles and the results under **Checks** stay in English. The language belongs to the video: to have the same topic in both languages, make two videos.
-
-There are four narrators: **Sita**, **Maya** and **Asha** (women) and **Bikram** (a man). The other characters have Nepali voices too. They are simpler than the lifelike English narrators and sound more like a computer. Aiden, Ryan, ElevenLabs and the copy of your own voice speak English only, but you can **read a Nepali script yourself** and upload the recording under **Look**.
-
-Claude writes good Nepali, but not perfect Nepali. Read the script, or ask someone who speaks it well, before you publish.
-
-The voices are [Piper](https://github.com/OHF-Voice/piper1-gpl) models. Sita, Maya and Asha were made from [Google's Nepali recordings](http://www.openslr.org/43/), licensed CC BY-SA 4.0. Bikram was made from public-domain (CC0) recordings.
 
 ## The quality check
 

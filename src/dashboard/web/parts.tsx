@@ -1,4 +1,3 @@
-import type { Language } from '../../core/language';
 import React, { useEffect, useRef, useState } from 'react';
 import { api, errorText, type Status, type Voice } from './api';
 
@@ -98,10 +97,9 @@ export const CopyButton: React.FC<{ text: string; children: React.ReactNode }> =
 export const VoicePicker: React.FC<{
   status: Status;
   value: string;
-  language?: Language;
   disabled?: boolean;
   onChange: (v: string) => void;
-}> = ({ status, value, language = 'en', disabled, onChange }) => {
+}> = ({ status, value, disabled, onChange }) => {
   const [cloud, setCloud] = useState<Voice[]>([]),
     [note, setNote] = useState(''),
     audio = useRef<HTMLAudioElement | null>(null);
@@ -112,25 +110,22 @@ export const VoicePicker: React.FC<{
         .catch((e) => setNote(errorText(e)));
   }, [status.elevenlabs]);
   useEffect(() => () => audio.current?.pause(), []);
-  const nepali = language === 'ne',
-    title = (v: string) => v[0].toUpperCase() + v.slice(1),
-    options: [string, string][] = nepali
-      ? status.nepali.voices.map((v) => [v, title(v)])
-      : status.elevenlabs
-        ? cloud.map((v) => [v.id, v.name])
-        : status.kokoro
-          ? status.voices.map((v) => [v, title(v)])
-          : [],
+  const title = (v: string) => v[0].toUpperCase() + v.slice(1),
+    options: [string, string][] = status.elevenlabs
+      ? cloud.map((v) => [v.id, v.name])
+      : status.kokoro
+        ? status.voices.map((v) => [v, title(v)])
+        : [],
     sample =
-      (nepali && value) || value === 'my-voice' || status.lifelike.voices.includes(value)
+      value === 'my-voice' || status.lifelike.voices.includes(value)
         ? `/api/voices/${value}/sample`
         : status.elevenlabs
           ? cloud.find((v) => v.id === value)?.preview
           : value && `/api/voices/${value}/sample`;
-  if (!nepali && status.lifelike.installed)
+  if (status.lifelike.installed)
     options.unshift(...status.lifelike.voices.map((v): [string, string] => [v, `${title(v)} (lifelike, slow)`]));
-  if (!nepali && status.myVoice.ready) options.unshift(['my-voice', 'My own voice']);
-  if (value && !nepali && !options.some(([k]) => k === value)) options.push([value, value]);
+  if (status.myVoice.ready) options.unshift(['my-voice', 'My own voice']);
+  if (value && !options.some(([k]) => k === value)) options.push([value, value]);
   const play = () => {
     audio.current?.pause();
     audio.current = new Audio(sample || undefined);

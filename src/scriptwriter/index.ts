@@ -1,4 +1,3 @@
-import { isNepali, languageProblems } from '../core/language';
 import { CAST, EMOTIONS, MOODS } from '../core/catalog';
 import type { Report } from '../core/progress';
 import {
@@ -103,7 +102,7 @@ export async function writeScript(
   report: Report,
 ): Promise<ScriptDraft> {
   const system = [SYSTEM, creatorGuide()].filter(Boolean).join('\n\n'),
-    plan = planFor(input.duration, settings.format, input.language),
+    plan = planFor(input.duration, settings.format),
     brief = `${TONE(input)}\nFormat: ${formatNote(settings, input.duration)}\n\n${factSheet(r)}\n\n${pastVideos()}`;
   if (plan.chapters === 1) {
     report({ stage: 'script', message: 'Writing hooks and narration' });
@@ -114,7 +113,7 @@ export async function writeScript(
         effort: 'high',
         prompt: `${brief}\n\n${budget(plan)}\nWrite three hooks, choose the strongest, and open scene 1 with it.\nJSON shape: {${HEAD}, "scenes": [${SCENE_SHAPE}]}`,
       },
-      (s) => [...languageProblems(s.scenes, input.language), ...lintScript(s, plan)],
+      (s) => lintScript(s, plan),
     );
   }
   // Long videos: outline first, then one chapter at a time so the detail holds up to the end.
@@ -157,7 +156,6 @@ export async function writeScript(
       (v) => {
         const n = countWords({ scenes: v.scenes });
         return [
-          ...languageProblems(v.scenes, input.language),
           ...(n < cp.words * 0.7 || n > cp.words * 1.22
             ? [`This chapter is ${n} words; it must be about ${cp.words}.`]
             : []),
@@ -183,7 +181,7 @@ export async function writeThumbnails(
   const r = await askJson(T, {
     system: `You design YouTube thumbnails for an animated stickman channel. A thumbnail is read in half a second at the size of a postage stamp: one main subject, one clear emotion, at most four words, one question in the viewer's head.\n\n${creatorGuide()}`,
     effort: 'low',
-    prompt: `${isNepali(title) ? 'The headline, highlight and labels are in Nepali, in Devanagari script.\n' : ''}Video: ${title}\nBig idea: ${bigIdea}\nHook: ${hook}\n\nDesign 3 thumbnails with different layouts and different angles on the idea. The headline must not repeat the title: it adds a second piece of the puzzle, and is true to the video.\nLayouts: big-face (huge reaction, one prop), point (character points at a prop), versus (two props compared, character torn between them), tiny-vs-huge (small character facing a giant prop).\nBackground: yellow, orange, blue, green, red, purple, pink, teal. Expressions: shocked, surprised, scared, angry, smug, confused, laughing, dizzy, skeptical, excited. Poses: shock, surprised, shrug, panic, facepalm, think, scared, celebrate, laugh.\nCast: ${Object.keys(CAST).join(', ')}. Props: ${props}\nJSON shape: {"thumbnails": [{"layout": "", "headline": "2-4 words", "highlight": "the one word to shout", "background": "", "cast": "${readChannel().host}", "expression": "", "pose": "", "prop": "", "propLabel": "only for props with a label, max 8 characters", "prop2": "versus only", "prop2Label": "", "idea": "why someone clicks"}]}`,
+    prompt: `Video: ${title}\nBig idea: ${bigIdea}\nHook: ${hook}\n\nDesign 3 thumbnails with different layouts and different angles on the idea. The headline must not repeat the title: it adds a second piece of the puzzle, and is true to the video.\nLayouts: big-face (huge reaction, one prop), point (character points at a prop), versus (two props compared, character torn between them), tiny-vs-huge (small character facing a giant prop).\nBackground: yellow, orange, blue, green, red, purple, pink, teal. Expressions: shocked, surprised, scared, angry, smug, confused, laughing, dizzy, skeptical, excited. Poses: shock, surprised, shrug, panic, facepalm, think, scared, celebrate, laugh.\nCast: ${Object.keys(CAST).join(', ')}. Props: ${props}\nJSON shape: {"thumbnails": [{"layout": "", "headline": "2-4 words", "highlight": "the one word to shout", "background": "", "cast": "${readChannel().host}", "expression": "", "pose": "", "prop": "", "propLabel": "only for props with a label, max 8 characters", "prop2": "versus only", "prop2Label": "", "idea": "why someone clicks"}]}`,
   });
   return r.thumbnails.slice(0, 3);
 }

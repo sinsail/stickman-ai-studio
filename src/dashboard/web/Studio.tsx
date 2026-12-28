@@ -265,10 +265,7 @@ export const Studio: React.FC<{
           select={select}
           reload={reload}
           fail={fail}
-          canRepeat={
-            p.input.language === 'en' &&
-            (status.elevenlabs || ['my-voice', ...status.lifelike.voices].includes(settings.voice.narrator))
-          }
+          canRepeat={status.elevenlabs || ['my-voice', ...status.lifelike.voices].includes(settings.voice.narrator)}
         />
       </main>
       <aside className="box">

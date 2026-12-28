@@ -1,5 +1,4 @@
 /** The whole workflow in one place. The command line and the dashboard both call these functions. */
-import { isNepali } from './core/language';
 import fs from 'node:fs';
 import path from 'node:path';
 import { config, p as root } from './core/config';
@@ -25,7 +24,7 @@ import { APPROACHES } from './storytelling/formats';
 import { writePackaging, type Packaging } from './storytelling/packaging';
 import { youtubeDetails } from './storytelling/youtube';
 import { exportSubtitles } from './subtitles/export';
-import { ensureVoices, needVoice, pickProvider } from './voiceover';
+import { ensureVoices, pickProvider } from './voiceover';
 
 const draftsDir = () => path.join(config.projects, '.drafts');
 export interface Draft {
@@ -76,7 +75,6 @@ export async function createProject(rawInput: unknown, rawSettings: unknown, rep
     throw new Error(
       'Writing about a topic needs Claude. Set ANTHROPIC_API_KEY or install Claude Code, or give a --source file to get a rough draft. To see a finished example: npm run video -- --sample',
     );
-  needVoice(input, settings);
   return runDraft({ ...fresh(), input, settings }, report);
 }
 const fresh = () => ({ id: `d${Date.now()}`, createdAt: new Date().toISOString() });
@@ -128,8 +126,7 @@ async function runDraft(draft: Draft, report: Report): Promise<Project> {
   try {
     const p = await withJob({ replies: path.join(dir, 'replies') }, () =>
       build(structuredClone(draft.input), structuredClone(draft.settings), draft.research, report, (title) => {
-        // A folder name needs Latin letters, which a Nepali title does not have.
-        draft.projectId ??= newId(isNepali(title) ? draft.input.topic : title);
+        draft.projectId ??= newId(title);
         save(draft);
         return draft.projectId;
       }),
@@ -319,23 +316,16 @@ export function sampleProject(): Project {
   return p;
 }
 const fallbackThumbs = (title: string) => {
-  const nepali = isNepali(title);
   const w =
     title
       .toUpperCase()
-      .replace(/[^A-Z0-9 ?!\p{Script=Devanagari}]/gu, '')
+      .replace(/[^A-Z0-9 ?!]/g, '')
       .split(' ')
       .filter((x) => x.length > 3)
       .slice(0, 2)
-      .join(' ') || (nepali ? 'किन?' : 'WAIT WHAT');
+      .join(' ') || 'WAIT WHAT';
   return [
-    {
-      layout: 'big-face',
-      headline: nepali ? 'के भयो?!' : 'WAIT, WHAT?!',
-      highlight: nepali ? 'भयो?!' : 'WHAT',
-      background: 'yellow',
-      prop: 'question',
-    },
+    { layout: 'big-face', headline: 'WAIT, WHAT?!', highlight: 'WHAT', background: 'yellow', prop: 'question' },
     {
       layout: 'point',
       headline: w,
@@ -346,8 +336,8 @@ const fallbackThumbs = (title: string) => {
     },
     {
       layout: 'tiny-vs-huge',
-      headline: nepali ? 'कसरी?!' : 'HOW?!',
-      highlight: nepali ? 'कसरी?!' : 'HOW',
+      headline: 'HOW?!',
+      highlight: 'HOW',
       background: 'orange',
       expression: 'scared',
       pose: 'surprised',

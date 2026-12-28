@@ -103,11 +103,7 @@ ${creatorGuide()}`,
     },
     (v) => v.fixes.filter((f) => f.scene > script.scenes.length).map((f) => `There is no scene ${f.scene}.`),
   );
-  const {
-    script: now,
-    mended,
-    refused,
-  } = mend(script, reply.fixes, planFor(input.duration, settings.format, input.language));
+  const { script: now, mended, refused } = mend(script, reply.fixes, planFor(input.duration, settings.format));
   return {
     script: now,
     checks: CHECKLIST.map((name, i) => {

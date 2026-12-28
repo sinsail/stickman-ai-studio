@@ -1,5 +1,4 @@
 /** Talking to the studio's local server. */
-import type { Language } from '../../core/language';
 import type { Project } from '../../core/schema';
 import type { IdeaList } from '../../research/ideas';
 import type { Pitch as FullPitch } from '../../research/pitch';
@@ -23,7 +22,6 @@ export interface Status {
   align: boolean;
   voices: string[];
   /** Slow, large voices that sound more like a person. */
-  nepali: { installed: boolean; voices: string[] };
   lifelike: { installed: boolean; voices: string[] };
   /** The free copy of the creator's own voice. */
   myVoice: { ready: boolean; installed: boolean };
@@ -50,7 +48,7 @@ export interface Row {
 export interface Draft {
   id: string;
   createdAt: string;
-  input: { topic: string; language: Language; url?: string; duration: number };
+  input: { topic: string; url?: string; duration: number };
   error?: string;
 }
 export interface Job {

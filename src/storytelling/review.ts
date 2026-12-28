@@ -367,7 +367,7 @@ function without(script: ScriptDraft, id: string): ScriptDraft {
 }
 async function rewrite(v: Subject, notes: Notes, mistaken: Set<string>, report: Report): Promise<ScriptDraft> {
   const { scenes } = v.script,
-    plan = planFor(v.input.duration, v.format, v.input.language),
+    plan = planFor(v.input.duration, v.format),
     known = new Set(lintScript(v.script, plan, 99)),
     place = (fixes: z.infer<typeof Fixes>['fixes']): ScriptDraft => ({
       ...v.script,
