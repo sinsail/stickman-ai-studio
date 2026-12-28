@@ -1,4 +1,5 @@
 /** How each platform takes a video. Written from their own documentation, December 2026. */
+import type { Language } from '../core/language';
 import fs from 'node:fs';
 import type { Report } from '../core/progress';
 import { freshToken, type Account } from './accounts';
@@ -16,6 +17,7 @@ export interface Post {
   description: string;
   caption: string;
   tags: string[];
+  language: Language;
   forKids: boolean;
   /** Ask the platform to label the video as made with AI. */
   ai: boolean;
@@ -53,7 +55,14 @@ const youtube: Send = async (a, post, report) => {
         'x-upload-content-type': 'video/mp4',
       },
       body: JSON.stringify({
-        snippet: { title: post.title, description: post.description, tags: post.tags, categoryId: '27' },
+        snippet: {
+          title: post.title,
+          description: post.description,
+          tags: post.tags,
+          categoryId: '27',
+          defaultLanguage: post.language,
+          defaultAudioLanguage: post.language,
+        },
         // Always said out loud: YouTube makes a video public when this is missing.
         status: {
           privacyStatus: post.visibility,

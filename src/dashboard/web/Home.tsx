@@ -1,3 +1,4 @@
+import { type Language, LANGUAGES } from '../../core/language';
 import React, { useRef, useState } from 'react';
 import { api, STATUS, type Draft, type Job, type Row, type IdeaList, type Pitch, type Status } from './api';
 import type { Age } from '../../storytelling/audience';
@@ -34,6 +35,7 @@ const NewVideo: React.FC<Shared & { ideas: IdeaList | null }> = ({ status, busy,
       url: '',
       format: 'long',
       duration: '480',
+      language: 'en',
       age: 'everyone',
       audience: '',
       take: '',
@@ -108,13 +110,30 @@ const NewVideo: React.FC<Shared & { ideas: IdeaList | null }> = ({ status, busy,
           ]}
           onChange={(v) => setF((s) => ({ ...s, format: v, duration: v === 'short' ? '60' : '480' }))}
         />
+        <Pick
+          label="Language"
+          value={f.language}
+          options={Object.entries(LANGUAGES)}
+          onChange={(language) =>
+            setF((s) => ({
+              ...s,
+              language,
+              narrator: language === 'en' && status.lifelike.installed ? status.lifelike.voices[0] : '',
+            }))
+          }
+        />
         <Pick label="Length" value={f.duration} options={LENGTHS[f.format]} onChange={set('duration')} />
       </div>
       <div className="row">
         <Pick label="Age group" value={f.age} options={AGE_OPTIONS} onChange={set('age')} />
         <Pick label="Look" value={f.style} options={LOOKS} onChange={set('style')} />
-        <VoicePicker status={status} value={f.narrator} onChange={set('narrator')} />
+        <VoicePicker status={status} value={f.narrator} language={f.language as Language} onChange={set('narrator')} />
       </div>
+      {f.language === 'ne' && !status.nepali.installed && (
+        <p className="note">
+          Nepali needs its own free voices. <a href="#setup">Install them in Setup</a> first.
+        </p>
+      )}
       <label className="take">
         Your own take (optional)
         <textarea

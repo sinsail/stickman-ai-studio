@@ -9,20 +9,28 @@ import type { Project, Scene, VoiceTake, Word } from '../core/schema';
 import { hash, projectDir } from '../core/store';
 import { bounds, decode, resample, rmsOf, SR, writeWav } from '../audio/pcm';
 import { estimateWords, tokenize } from '../animation-engine/cues';
-import { alignWords, scriptWords } from './align';
+import { alignLetters, alignWords, scriptWords } from './align';
 import { ACTORS, actorSpeech, castActor, direction, isActor, type Passage, rehearse } from './actor';
 import { cloneSpeech, MY_VOICE, myVoiceId, stretch } from './clone';
 import { elevenSpeech } from './elevenlabs';
-import { hasModel, hear, kokoro } from './local';
+import { hasModel, hasNepali, hear, hearNepali, kokoro, nepali } from './local';
 
-export type Provider = 'elevenlabs' | 'kokoro' | 'silent';
-export function pickProvider(p: Project): Provider {
+export type Provider = 'elevenlabs' | 'kokoro' | 'nepali' | 'silent';
+export function pickProvider(p: Pick<Project, 'settings' | 'input'>): Provider {
   const want = p.settings.voice.provider;
+  if (p.input.language === 'ne') return want !== 'silent' && hasNepali() ? 'nepali' : 'silent';
   if (want === 'elevenlabs' && !config.elevenlabs.key)
     throw new Error('ElevenLabs was chosen but ELEVENLABS_API_KEY is not set.');
   if (want === 'kokoro' && !hasModel('kokoro')) throw new Error('The local voice is not installed. Run: npm run setup');
   if (want === 'elevenlabs' || want === 'kokoro' || want === 'silent') return want;
   return config.elevenlabs.key ? 'elevenlabs' : hasModel('kokoro') ? 'kokoro' : 'silent';
+}
+/** Said before the script is written, because writing takes long and a silent video is no use to anyone. */
+export function needVoice(input: Project['input'], settings: Project['settings']) {
+  if (input.language !== 'ne' || settings.voice.provider === 'silent') return;
+  if (settings.voice.provider !== 'auto') throw new Error('Videos in Nepali use the free Nepali voices only.');
+  if (!hasNepali())
+    throw new Error('Install the Nepali voices first: on the Setup page, or with "npm run setup -- --nepali".');
 }
 const PACE: Record<Emotion, number> = {
   neutral: 1,
@@ -60,7 +68,38 @@ const NARRATORS: Record<string, number> = {
   george: 9,
   lewis: 10,
 };
+interface NepaliVoice {
+  model: 'nepali' | 'nepaliMan';
+  sid: number;
+  /** Brings a fast or slow speaker to the same pace. */
+  pace: number;
+}
+/** The clearest speakers of the two free Nepali models, by how much of their speech a recogniser understood. */
+const NEPALI: Record<string, NepaliVoice> = {
+  sita: { model: 'nepali', sid: 15, pace: 0.9 },
+  maya: { model: 'nepali', sid: 5, pace: 1 },
+  asha: { model: 'nepali', sid: 1, pace: 1 },
+  bikram: { model: 'nepaliMan', sid: 0, pace: 0.76 },
+};
+const NEPALI_ROLES: Record<string, NepaliVoice> = {
+  host: NEPALI.bikram,
+  kid: { model: 'nepali', sid: 2, pace: 1.02 },
+  professor: NEPALI.bikram,
+  boss: NEPALI.bikram,
+  robot: { model: 'nepali', sid: 17, pace: 1 },
+  villain: NEPALI.bikram,
+  nana: { model: 'nepali', sid: 16, pace: 0.95 },
+  friend: { model: 'nepali', sid: 13, pace: 1 },
+};
+export const NEPALI_VOICES = Object.keys(NEPALI);
+/** The narrator that is really used: an English voice cannot read Nepali, and the other way round. */
+const narratorOf = (p: Pick<Project, 'settings' | 'input'>) => {
+  const name = p.settings.voice.narrator,
+    local = name.toLowerCase() in NEPALI;
+  return p.input.language === 'ne' ? (local ? name.toLowerCase() : 'sita') : local ? '' : name;
+};
 export const narratorChoices = () => ({
+  nepali: NEPALI_VOICES,
   actors: ACTORS,
   kokoro: Object.keys(NARRATORS),
   elevenlabs: 'any ElevenLabs voice id',
@@ -85,8 +124,8 @@ export function takeHash(p: Project, s: Scene, provider: Provider) {
     s.lines.map((l) => ({ ...l, punch: undefined })),
     s.lines.map((l) =>
       l.speaker === 'narrator'
-        ? narratorId(v.narrator)
-        : `${isActor(v.narrator) && provider !== 'silent' ? 'actor1:' : ''}${roleOf(s, l.speaker)}`,
+        ? narratorId(narratorOf(p))
+        : `${isActor(narratorOf(p)) && provider !== 'silent' ? 'actor1:' : ''}${roleOf(s, l.speaker)}`,
     ),
     v.speed,
     p.settings.format,
@@ -106,7 +145,7 @@ export function passages(p: Project, s: Scene): number[][] {
       before = s.lines[i - 1];
     if (
       last &&
-      isActor(p.settings.voice.narrator) &&
+      isActor(narratorOf(p)) &&
       l.speaker === before.speaker &&
       before.pause < 0.5 &&
       // Whispered lines are mixed at a lower level than spoken ones.
@@ -119,7 +158,7 @@ export function passages(p: Project, s: Scene): number[][] {
   return out;
 }
 function passage(p: Project, s: Scene, lines: number[]): Passage & { pitch: number } {
-  const { narrator } = p.settings.voice,
+  const narrator = narratorOf(p),
     { speaker } = s.lines[lines[0]],
     emotions = lines.map((i) => s.lines[i].emotion);
   return {
@@ -141,12 +180,19 @@ async function speakLines(
     l = s.lines[i],
     narrator = l.speaker === 'narrator',
     role = narrator ? 'host' : roleOf(s, l.speaker),
-    chosen = p.settings.voice.narrator;
+    chosen = narratorOf(p);
   const pitch = narrator ? 1 : (PITCH[role] ?? 1),
-    speed = p.settings.voice.speed * PACE[l.emotion] * (p.settings.format === 'short' ? 1.07 : 1);
+    speed =
+      p.settings.voice.speed * PACE[l.emotion] * (p.settings.format === 'short' && provider !== 'nepali' ? 1.07 : 1);
   let pcm: Float32Array,
     words: Omit<Word, 'line'>[] | null = null;
-  if (narrator && chosen === MY_VOICE) pcm = await cloneSpeech(spoken(l.text), speed, s.take);
+  if (provider === 'nepali') {
+    const v = narrator ? NEPALI[chosen] : (NEPALI_ROLES[role] ?? NEPALI.sita),
+      // The guest who shares the narrator's part sounds a little younger, so the two are never confused.
+      tone = !narrator && role === 'host' ? 1.1 : pitch,
+      a = await nepali(spoken(l.text), v.model, v.sid, (speed * v.pace) / tone);
+    pcm = resample(a.pcm, a.rate * tone, SR);
+  } else if (narrator && chosen === MY_VOICE) pcm = await cloneSpeech(spoken(l.text), speed, s.take);
   else if (isActor(chosen)) {
     const q = passage(p, s, lines),
       tuned = await stretch(
@@ -206,8 +252,12 @@ export async function speakScene(p: Project, s: Scene, provider: Provider, key: 
       ws = r.words.map((w, k) => ({ ...w, w: sw[k].w }));
       conf += sw.length;
       aligned = 'provider';
-    } else if (hasModel('align')) {
-      const a = alignWords(sw, await hear(resample(r.pcm, SR, 16000), 16000), 0.03, dur - 0.05);
+    } else if (provider === 'nepali' || hasModel('align')) {
+      const low = resample(r.pcm, SR, 16000),
+        a =
+          provider === 'nepali'
+            ? alignLetters(sw, await hearNepali(low, 16000), 0.03, dur - 0.05)
+            : alignWords(sw, await hear(low, 16000), 0.03, dur - 0.05);
       ws = a.words;
       conf += a.confidence * sw.length;
     } else {
@@ -286,8 +336,7 @@ export function ensureVoices(p: Project, report: Report, only?: string[]): Promi
 }
 let turn: Promise<void> = Promise.resolve();
 /** Voices that take minutes, and that read a line a little differently each time. */
-export const hasSlowVoice = (p: Project) =>
-  p.settings.voice.narrator === MY_VOICE || isActor(p.settings.voice.narrator);
+export const hasSlowVoice = (p: Project) => narratorOf(p) === MY_VOICE || isActor(narratorOf(p));
 async function bringUpToDate(p: Project, report: Report, only?: string[]): Promise<string[]> {
   const provider = pickProvider(p),
     changed: string[] = [],
@@ -298,9 +347,11 @@ async function bringUpToDate(p: Project, report: Report, only?: string[]): Promi
       stage: 'voice',
       level: 'warn',
       message:
-        'No voice installed, so timing is estimated and the video will be silent. Run "npm run setup" or set ELEVENLABS_API_KEY.',
+        p.input.language === 'ne'
+          ? 'The Nepali voices are not installed, so the video will be silent. Install them on the Setup page or run "npm run setup -- --nepali".'
+          : 'No voice installed, so timing is estimated and the video will be silent. Run "npm run setup" or set ELEVENLABS_API_KEY.',
     });
-  if (isActor(p.settings.voice.narrator) && provider !== 'silent')
+  if (isActor(narratorOf(p)) && provider !== 'silent')
     await rehearse(
       todo
         .filter((s) => !fs.existsSync(path.join(cacheDir, `${takeHash(p, s, provider)}.json`)))
@@ -343,7 +394,10 @@ async function bringUpToDate(p: Project, report: Report, only?: string[]): Promi
 
 /** Use the creator's own voice: one recording of the whole script (or of one scene) is cut and timed automatically. */
 export async function importRecording(p: Project, file: string, report: Report, sceneId?: string) {
-  if (!hasModel('align')) throw new Error('Aligning a recording needs the speech model. Run: npm run setup');
+  const inNepali = p.input.language === 'ne',
+    listen = inNepali ? hearNepali : hear;
+  if (!hasModel(inNepali ? 'nepaliEar' : 'align'))
+    throw new Error(`Aligning a recording needs the speech model. Run: npm run setup${inNepali ? ' -- --nepali' : ''}`);
   const scenes = sceneId ? p.scenes.filter((s) => s.id === sceneId) : p.scenes;
   if (!scenes.length) throw new Error(`No scene "${sceneId}".`);
   report({ stage: 'voice', message: 'Reading the recording' });
@@ -371,7 +425,7 @@ export async function importRecording(p: Project, file: string, report: Report, 
       }
       b = best;
     }
-    for (const w of await hear(low.slice(a, b), 16000)) heard.push({ ...w, s: w.s + a / 16000, e: w.e + a / 16000 });
+    for (const w of await listen(low.slice(a, b), 16000)) heard.push({ ...w, s: w.s + a / 16000, e: w.e + a / 16000 });
     a = b;
     report({ stage: 'voice', message: 'Transcribing', percent: a / low.length });
   }
@@ -419,6 +473,7 @@ export async function importRecording(p: Project, file: string, report: Report, 
   return confidence;
 }
 const SAMPLE = "Here's something strange. Everything you're about to see was drawn with sticks.";
+const NEPALI_SAMPLE = 'एउटा अचम्मको कुरा सुन्नुहोस्। तपाईंले अब देख्ने सबै कुरा धर्काले बनेको हो।';
 const ACTOR_SAMPLE =
   "Okay, so here's something strange. Everything you're about to see... was drawn with sticks. Yeah, I know.";
 const level = (pcm: Float32Array) => {
@@ -438,6 +493,16 @@ export async function voiceSample(name: string): Promise<string> {
       const q = { voice: name.toLowerCase(), text: ACTOR_SAMPLE, how: direction(['curious', 'playful']), take: 0 },
         { pcm } = await actorSpeech(q);
       await writeWav(file, level(await stretch(pcm, 1)));
+    }
+    return path.resolve(file);
+  }
+  const local = NEPALI[name.toLowerCase()];
+  if (local) {
+    if (!hasNepali()) throw new Error('Install the Nepali voices first.');
+    const file = path.join(config.cache, 'voices', `ne-${name.toLowerCase()}.wav`);
+    if (!fs.existsSync(file)) {
+      const a = await nepali(NEPALI_SAMPLE, local.model, local.sid, local.pace);
+      await writeWav(file, level(resample(a.pcm, a.rate, SR)));
     }
     return path.resolve(file);
   }

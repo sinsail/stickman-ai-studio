@@ -14,7 +14,7 @@ import { ask, brain } from '../scriptwriter/llm';
 import { ACTOR, actorMark, actorPath, actorPython, actorRequirements, hasActor } from '../voiceover/actor';
 import { checkElevenKey } from '../voiceover/elevenlabs';
 import { CLONE, clonePath, hasClone } from '../voiceover/clone';
-import { hasModel, MODELS } from '../voiceover/local';
+import { hasModel, type ModelName, MODELS, NEPALI_MODELS } from '../voiceover/local';
 
 export interface Check {
   id: 'node' | 'ffmpeg' | 'writing' | 'voice' | 'timing' | 'transcript' | 'browser' | 'cloud-audio';
@@ -122,10 +122,16 @@ async function download(url: string, file: string, onProgress: (k: number) => vo
   }
 }
 /** Download the speech models that are missing. Safe to run again after a failure. */
-export async function installModels(report: Report) {
+export const installModels = (report: Report) => install(MODELS, report);
+/** Voices and word timing for videos in Nepali. */
+export const installNepali = (report: Report) => install(NEPALI_MODELS, report);
+async function install(
+  models: Partial<Record<ModelName, { what: string; size: string; url: string }>>,
+  report: Report,
+) {
   fs.mkdirSync(config.models, { recursive: true });
-  for (const name of Object.keys(MODELS) as (keyof typeof MODELS)[]) {
-    const { what, size, url } = MODELS[name];
+  for (const name of Object.keys(models) as ModelName[]) {
+    const { what, size, url } = models[name]!;
     if (hasModel(name)) {
       report({ stage: 'setup', level: 'done', message: `${what} already installed` });
       continue;

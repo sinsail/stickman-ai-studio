@@ -1,6 +1,6 @@
 /** Match what was heard to what was written, so every script word gets a time even when the recogniser mishears. */
 import type { Word } from '../core/schema';
-import { normWord, tokenize } from '../animation-engine/cues';
+import { normWord, syllables, tokenize } from '../animation-engine/cues';
 import type { HeardWord } from './local';
 
 export function similarity(a: string, b: string): number {
@@ -18,8 +18,21 @@ export function similarity(a: string, b: string): number {
   }
   return 1 - d[b.length] / Math.max(a.length, b.length);
 }
-const weight = (w: string) =>
-  0.6 + (w.toLowerCase().match(/[aeiouy]+|\d/g) ?? []).length + (/[.!?]$/.test(w) ? 0.9 : /[,;:]$/.test(w) ? 0.4 : 0);
+const SOUNDS_ALIKE: [RegExp, string][] = [
+  [/ई/g, 'इ'],
+  [/ी/g, 'ि'],
+  [/ऊ/g, 'उ'],
+  [/ू/g, 'ु'],
+  [/[ँंणञङ]/g, 'न'],
+  [/[षश]/g, 'स'],
+  [/व/g, 'ब'],
+  [/ौ/g, 'ो'],
+  [/ै/g, 'े'],
+  [/[़ः]/g, ''],
+];
+/** Nepali has letters that sound the same, and a recogniser picks either. English words come back unchanged. */
+const sound = (w: string) => SOUNDS_ALIKE.reduce((s, [from, to]) => s.replace(from, to), normWord(w));
+const weight = (w: string) => 0.6 + syllables(w) + (/[.!?।]$/.test(w) ? 0.9 : /[,;:]$/.test(w) ? 0.4 : 0);
 
 export function alignWords(
   script: { w: string; line: number }[],
@@ -29,8 +42,8 @@ export function alignWords(
 ): { words: Word[]; confidence: number } {
   const n = script.length,
     m = heard.length,
-    a = script.map((x) => normWord(x.w)),
-    b = heard.map((x) => normWord(x.w));
+    a = script.map((x) => sound(x.w)),
+    b = heard.map((x) => sound(x.w));
   const W = m + 1,
     S = new Float32Array((n + 1) * W),
     GAP = -0.45;
@@ -86,16 +99,34 @@ export function alignWords(
   }
   return { words, confidence: n ? hit.filter(Boolean).length / n : 0 };
 }
+/**
+ * The same, letter by letter. A Nepali recogniser often joins two words or splits one, so whole words cannot be compared.
+ * For one passage at a time: the work grows with the square of its length.
+ */
+export function alignLetters(script: { w: string; line: number }[], heard: HeardWord[], start: number, end: number) {
+  const letters = script.flatMap((x, line) => [...sound(x.w)].map((w) => ({ w, line }))),
+    said = heard.flatMap((h) => {
+      const all = [...sound(h.w)],
+        one = (h.e - h.s) / Math.max(1, all.length);
+      return all.map((w, i) => ({ w, s: h.s + i * one, e: h.s + (i + 1) * one }));
+    }),
+    found = alignWords(letters, said, start, end),
+    words = script.map((x, i): Word => {
+      const mine = found.words.filter((l) => l.line === i);
+      return { ...x, s: mine[0].s, e: mine.at(-1)!.e };
+    });
+  return { words, confidence: found.confidence };
+}
 export const scriptWords = (lines: { text: string }[]) =>
   lines.flatMap((l, line) => tokenize(l.text).map((w) => ({ w, line })));
 const NUMBER =
   /^(and|a|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand|million|billion|point|percent)+$/;
 /** Words of the script that a plain transcript does not contain, allowing for spelling. */
 export function missingWords(script: string, transcript: string): string[] {
-  const got = tokenize(transcript.replace(/-/g, ' ')).map(normWord),
+  const got = tokenize(transcript.replace(/-/g, ' ')).map(sound),
     joined = got.join(''),
     digits = /\d/.test(transcript); // "forty-nine" is written down as "49"
   return tokenize(script)
-    .map(normWord)
+    .map(sound)
     .filter((w) => !(digits && NUMBER.test(w)) && !joined.includes(w) && !got.some((g) => similarity(g, w) > 0.6));
 }

@@ -14,7 +14,7 @@ import { isCurrent, videoFile } from '../render';
 import { missingWords } from '../voiceover/align';
 import { sceneProblems } from '../scene-generator/validate';
 import { pickProvider, takeHash } from '../voiceover';
-import { hasModel, transcribe } from '../voiceover/local';
+import { hasModel, hearNepali, transcribe } from '../voiceover/local';
 import { scriptNotes } from '../storytelling/review';
 import { subtitleCards } from '../subtitles/chunks';
 
@@ -74,7 +74,8 @@ export async function checkProject(p: Project, report: Report, o: { listen?: boo
     if (!t) return void sync.push(`${num(i)} has no narration`);
     if (t.provider !== 'recording' && t.hash !== takeHash(p, s, provider))
       sync.push(`${num(i)} narration is out of date`);
-    if (t.aligned === 'model' && t.confidence < 0.7)
+    // The Nepali recogniser mishears more letters, but that still places every word.
+    if (t.aligned === 'model' && t.confidence < (p.input.language === 'ne' ? 0.55 : 0.7))
       sync.push(`${num(i)}: only ${Math.round(t.confidence * 100)}% of words were located in the audio`);
     if (t.words.some((w, k) => w.e < w.s || (k > 0 && w.s < t.words[k - 1].s - 0.01) || w.e > t.duration + 0.1))
       sync.push(`${num(i)} has word times out of order`);
@@ -175,7 +176,8 @@ export async function checkProject(p: Project, report: Report, o: { listen?: boo
       detail: `Not compared with the sources yet: use "Check the script". The writer marked ${count('verified')} as sourced, ${count('general-knowledge')} as general knowledge and ${count('analogy')} as comparisons${unsourced ? `; ${unsourced} sourced without a source` : ''}`,
     });
 
-  if (!silent && hasModel('whisper') && o.listen !== false) {
+  const nepali = p.input.language === 'ne';
+  if (!silent && hasModel(nepali ? 'nepaliEar' : 'whisper') && o.listen !== false) {
     const bad: string[] = [];
     let hit = 0,
       total = 0;
@@ -188,7 +190,9 @@ export async function checkProject(p: Project, report: Report, o: { listen?: boo
         percent: i / p.scenes.length,
       });
       const want = tokenize(sceneText(s)),
-        miss = missingWords(sceneText(s), await transcribe(await decode(projectDir(p.id, t.file), 16000), 16000));
+        pcm = await decode(projectDir(p.id, t.file), 16000),
+        heard = nepali ? (await hearNepali(pcm, 16000)).map((w) => w.w).join(' ') : await transcribe(pcm, 16000),
+        miss = missingWords(sceneText(s), heard);
       hit += want.length - miss.length;
       total += want.length;
       if (miss.length / want.length > 0.25 && miss.length > 2 && t.duration < 29)

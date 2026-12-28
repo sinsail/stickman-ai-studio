@@ -1,3 +1,4 @@
+import { SENTENCE_END } from '../core/language';
 import { normWord } from '../animation-engine/cues';
 import type { ResolvedScene } from '../animation-engine/resolve';
 import type { Settings, Word } from '../core/schema';
@@ -30,7 +31,7 @@ export function chunkWords(words: Word[], format: Settings['format'], scale = 1,
         cur.length >= maxWords ||
         w.line !== prev.line ||
         w.s - prev.e > 0.55 ||
-        /[.!?]["')]*$/.test(prev.w) ||
+        SENTENCE_END.test(prev.w) ||
         (format === 'long' && !opening && /[,;:—]$/.test(prev.w) && len > maxChars * 0.5))
     )
       flush();
@@ -46,7 +47,7 @@ export function chunkWords(words: Word[], format: Settings['format'], scale = 1,
       c.e - c.s < 0.4 &&
       c.words[0].line === q.words[0].line &&
       c.s - q.e < 0.3 &&
-      !/[.!?]["')]*$/.test(q.words.at(-1)!.w)
+      !SENTENCE_END.test(q.words.at(-1)!.w)
     ) {
       q.words = [...q.words, ...c.words];
       q.e = c.e;
@@ -71,7 +72,7 @@ export function subtitleCards(R: Pick<ResolvedScene, 'index' | 'words' | 'settin
     for (let i = 0; i < R.words.length && R.words[i].line === 0; i++)
       if (R.words[i].s < OPENING || n > i) {
         n = i + 1;
-        while (n < R.words.length && R.words[n].line === 0 && !/[.!?]["')]*$/.test(R.words[n - 1].w)) n++;
+        while (n < R.words.length && R.words[n].line === 0 && !SENTENCE_END.test(R.words[n - 1].w)) n++;
         i = n - 1;
       }
   if (!n) return chunkWords(R.words, format, subtitles.scale);

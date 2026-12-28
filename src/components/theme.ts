@@ -12,5 +12,6 @@ export const THEMES: Record<Settings['style'], Theme> = {
   pastel: { paper: '#FFF7F1', line: '#CDBFCB', soft: '#F8E7EC', pattern: 'none', floor: '#FBEBDD' },
   bold: { paper: '#FFF3C9', line: '#CDB977', soft: '#FFE796', pattern: 'dots', floor: '#FFE08A' },
 };
-export const DISPLAY = 'Londrina, "Arial Black", sans-serif';
-export const HAND = 'Patrick, "Comic Sans MS", cursive';
+/** Baloo and Kalam draw the Nepali letters, which the first font of each pair does not have. */
+export const DISPLAY = 'Londrina, Baloo, "Arial Black", sans-serif';
+export const HAND = 'Patrick, Kalam, "Comic Sans MS", cursive';

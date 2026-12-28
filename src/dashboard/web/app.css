@@ -12,6 +12,15 @@
   font-family: Patrick;
   src: url(/fonts/patrick-hand-latin-400-normal.woff2);
 }
+@font-face {
+  font-family: Baloo;
+  font-weight: 900;
+  src: url(/fonts/baloo-2-devanagari-800-normal.woff2);
+}
+@font-face {
+  font-family: Kalam;
+  src: url(/fonts/kalam-devanagari-400-normal.woff2);
+}
 :root {
   --ink: #1b1b1f;
   --paper: #fffefa;

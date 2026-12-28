@@ -129,6 +129,22 @@ export const Setup: React.FC<{
           </div>
         )}
       </section>
+      <section className="box">
+        <h2>Nepali voices (free)</h2>
+        <p className="note">
+          For videos in Nepali: four narrators, voices for the other characters, and word timing. The download is about
+          430 MB, and they run on your computer.
+        </p>
+        {status.nepali.installed ? (
+          <p className="good">Installed. Choose Nepali under Language when you make a video.</p>
+        ) : (
+          <div className="acts tight">
+            <button disabled={busy} onClick={() => api('/api/setup/nepali', {}).catch(fail)}>
+              Install the Nepali voices
+            </button>
+          </div>
+        )}
+      </section>
       <MyVoice status={status} busy={busy} onStatus={onStatus} fail={fail} />
       <div className="pair">
         <KeyBox

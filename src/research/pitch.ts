@@ -1,4 +1,5 @@
 /** Stage 1. Three angles, five titles, a recommendation and the sources. Then the studio stops and the owner chooses. */
+import { needVoice } from '../voiceover';
 import fs from 'node:fs';
 import path from 'node:path';
 import { z } from 'zod';
@@ -62,6 +63,7 @@ async function plan(rawInput: unknown, rawSettings: unknown, report: Report): Pr
     settings = Settings.parse(rawSettings);
   if (!input.topic && !input.url && !input.sourceFiles.length)
     throw new Error('Give a topic, a link or a source file.');
+  needVoice(input, settings);
   if (brain() === 'offline') throw new Error('Pitching a video needs Claude (Claude Code or an API key).');
   const { data } = await research(input, report);
   if (!input.topic) input.topic = data.coreQuestion || data.sources[0]?.title || 'Untitled';

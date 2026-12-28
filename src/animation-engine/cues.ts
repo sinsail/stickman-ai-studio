@@ -2,13 +2,19 @@
  * Cues anchor animation to speech. A cue is "start", "end", "50%", "2.5s", or a phrase from the narration,
  * optionally followed by an offset: "delivery truck +0.3".
  */
+import { isNepali, SENTENCE_END } from '../core/language';
 import type { Word } from '../core/schema';
 
 export const normWord = (w: string) =>
   w
     .toLowerCase()
     .normalize('NFKD')
-    .replace(/[^a-z0-9$%]+/g, '');
+    .replace(/[^a-z0-9$%\p{Script=Devanagari}]+/gu, '');
+/** How long a word takes to say. In Nepali script every letter without a joining mark is about one syllable. */
+export const syllables = (w: string) =>
+  isNepali(w)
+    ? (w.match(/[\u0904-\u0939](?!\u094d)/g) ?? []).length * 0.8
+    : (w.toLowerCase().match(/[aeiouy]+|\d/g) ?? []).length;
 export const tokenize = (s: string) =>
   s
     .replace(/[—–]/g, ' ')
@@ -51,10 +57,10 @@ export function estimateWords(
   let t = 0.05;
   lines.forEach((l, line) => {
     for (const w of tokenize(l.text)) {
-      const syl = Math.max(1, (w.toLowerCase().match(/[aeiouy]+|\d/g) ?? []).length);
+      const syl = Math.max(1, syllables(w));
       const d = perSyl * (0.35 + syl * 0.8);
       words.push({ w, s: t, e: t + d, line });
-      t += d + (/[.!?]["')]*$/.test(w) ? 0.3 : /[,;:]$/.test(w) ? 0.14 : 0.015);
+      t += d + (SENTENCE_END.test(w) ? 0.3 : /[,;:]$/.test(w) ? 0.14 : 0.015);
     }
     t += l.pause ?? 0;
   });

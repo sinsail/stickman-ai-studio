@@ -1,4 +1,5 @@
 /** Who the video is for. The age group changes words, examples, jokes and pace, not the facts. */
+import { languageNote } from '../core/language';
 import type { ProjectInput } from '../core/schema';
 
 interface AgeGroup {
@@ -46,12 +47,12 @@ export type Age = keyof typeof AGES;
 export const AGE_IDS = Object.keys(AGES) as [Age, ...Age[]];
 const group = (a: Age): AgeGroup => AGES[a];
 
-export const audienceNote = (i: Pick<ProjectInput, 'age' | 'audience'>) =>
-  `Age group: ${group(i.age).label}. ${group(i.age).guide}\nMore about them: ${i.audience}\nLanguage: ${
+export const audienceNote = (i: Pick<ProjectInput, 'age' | 'audience'> & Partial<Pick<ProjectInput, 'language'>>) =>
+  `Age group: ${group(i.age).label}. ${group(i.age).guide}\nMore about them: ${i.audience}\nWording: ${
     group(i.age).adult
       ? 'keep it clean unless the creator’s own voice below uses strong language. Even then use it rarely, and never in the hook, the title or on screen.'
       : 'clean, with no swearing at all, whatever the creator’s own voice below does.'
-  }`;
+  }${languageNote(i.language)}`;
 
 /** Where to look for trends. */
 export const COUNTRIES = {

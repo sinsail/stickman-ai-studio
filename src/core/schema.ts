@@ -1,3 +1,4 @@
+import { LANGUAGE_IDS } from './language';
 import { z } from 'zod';
 import { AGE_IDS } from '../storytelling/audience';
 import { APPROACH_IDS } from '../storytelling/formats';
@@ -297,6 +298,7 @@ export const ProjectInput = z.object({
   /** "example.com/article" works as well as the full address. */
   url: opt(z.string().transform((u) => (/^[a-z]+:/i.test(u) || !u ? u : `https://${u}`))),
   sourceFiles: z.array(z.string()).default([]),
+  language: z.enum(LANGUAGE_IDS).default('en'),
   age: z.enum(AGE_IDS).default('everyone'),
   audience: z.string().default('curious beginners'),
   /** The creator's own opinion, story or example, in their words. */

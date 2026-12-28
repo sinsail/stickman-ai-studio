@@ -1,4 +1,5 @@
 /** Pacing maths and the retention rules every script is checked against. */
+import { type Language, sentences } from '../core/language';
 import type { ProjectInput, ScriptDraft, ScriptScene, Settings } from '../core/schema';
 import { audienceNote } from './audience';
 import { APPROACHES } from './formats';
@@ -10,10 +11,12 @@ export interface Plan {
   wordsPerScene: [number, number];
   reHookEvery: string;
 }
-export function planFor(seconds: number, format: Settings['format']): Plan {
+export function planFor(seconds: number, format: Settings['format'], language: Language = 'en'): Plan {
   // Measured on finished videos with the bundled narrator: scene pauses and jokes bring speech down to about 2.35 words per second.
-  const words = Math.round(seconds * 2.35),
-    per: [number, number] = format === 'short' ? [10, 22] : [16, 34];
+  // Nepali puts more into one word. A finished Short came to 1.65 words per second.
+  const nepali = language === 'ne',
+    words = Math.round(seconds * (nepali ? 1.65 : 2.35)),
+    per: [number, number] = format === 'short' ? (nepali ? [7, 16] : [10, 22]) : nepali ? [11, 24] : [16, 34];
   const mid = (per[0] + per[1]) / 2,
     n = words / mid;
   return {
@@ -43,12 +46,12 @@ const SMALL = new Set(
   ),
 );
 const keywords = (s: string) =>
-  new Set((s.toLowerCase().match(/[\p{L}\p{N}']+/gu) ?? []).filter((w) => w.length > 2 && !SMALL.has(w)));
+  new Set((s.toLowerCase().match(/[\p{L}\p{M}\p{N}']+/gu) ?? []).filter((w) => w.length > 2 && !SMALL.has(w)));
 /** Padding: lines that stall, and lines that say again what was already said. */
 export function rambling(scenes: Pick<ScriptScene, 'lines'>[], before: Pick<ScriptScene, 'lines'>[] = []): string[] {
   const out: string[] = [],
     spoken = (list: typeof scenes) =>
-      list.flatMap((s) => s.lines.flatMap((l) => l.text.split(/(?<=[.!?])\s+/))).filter((t) => t.trim());
+      list.flatMap((s) => s.lines.flatMap((l) => sentences(l.text))).filter((t) => t.trim());
   const seen = spoken(before).map((t) => ({ t, k: keywords(t) }));
   for (const t of spoken(scenes)) {
     const stall = t.match(STALLING);
@@ -79,8 +82,8 @@ export const claimsToBeExpert = (scenes: Pick<ScriptScene, 'lines'>[]) =>
     .map((x) => `"${x}": nobody in the video may claim to be an expert.`);
 /** Where a purpose first appears, as a number of words spoken before it. */
 const wordsBefore = (s: Pick<ScriptDraft, 'scenes'>, i: number) => countWords({ scenes: s.scenes.slice(0, i) });
-const firstSentence = (t: string) => t.trim().split(/(?<=[.!?])\s+/)[0];
-const plain = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N} ]/gu, '');
+const firstSentence = (t: string) => sentences(t.trim())[0];
+const plain = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{M}\p{N} ]/gu, '');
 /** The line that opens the video is spoken and shown as the first, large subtitle. Every script and every edit has to pass this. */
 export function openingProblems(scenes: Pick<ScriptScene, 'lines'>[]): string[] {
   const line = scenes[0]?.lines[0],

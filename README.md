@@ -80,6 +80,7 @@ Other useful commands, in the same folder:
 | **Fact check** | Compares every statement with its source, shows the proof, and lists what it could not prove |
 | **Attention check** | A first-time viewer marks dull or confusing scenes, and those are rewritten |
 | **Voices** | Free voices, two lifelike narrators, a free copy of your own voice, your own recording, or ElevenLabs |
+| **Languages** | English and Nepali. The script, voice, subtitles and on-screen words are all in the language you choose |
 | **Animation** | 8 characters, over 130 props, 23 backgrounds and 15 kinds of diagram, all timed to the spoken words |
 | **Sound** | Built-in music and soft sound effects, or your own files |
 | **Editing** | Change anything in plain English, or scene by scene. Every version is kept, so you can always go back |
@@ -101,6 +102,7 @@ The checks miss things. Watch every video yourself before the public sees it.
 | Kokoro | The standard voices | Free, on your computer |
 | [Qwen3-TTS](https://github.com/QwenLM/Qwen3-TTS) | The lifelike narrators | Free, on your computer. 6 GB download |
 | [Chatterbox](https://github.com/resemble-ai/chatterbox) | Copying your voice | Free, on your computer |
+| [Piper voices](https://github.com/OHF-Voice/piper1-gpl) and Omnilingual ASR | Speaking and timing Nepali | Free, on your computer. 430 MB download |
 | Whisper and NeMo speech models | Timing each word and checking what was said | Free, on your computer |
 | ElevenLabs | Other voices, music and sounds | Optional, paid |
 

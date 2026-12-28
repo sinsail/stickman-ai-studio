@@ -40,7 +40,7 @@ import { approve, isCurrent, videoFile, type Quality } from '../render';
 import { findIdeas, IdeaRequest, lastIdeas } from '../research/ideas';
 import { dropPitch, lastPitch, makePitch } from '../research/pitch';
 import { brain, resetBrain } from '../scriptwriter/llm';
-import { checks, installActor, installClone, installModels, testVoice, testWriting } from '../setup';
+import { checks, installActor, installClone, installModels, installNepali, testVoice, testWriting } from '../setup';
 import { saveEnv, type EnvName } from '../setup/env';
 import { missingSettings, readChannel, saveChannel } from '../storytelling/channel';
 import { ownerCheck } from '../storytelling/check';
@@ -68,7 +68,7 @@ import { ensureVoices, importRecording, narratorChoices, unspoken, voiceSample }
 import { hasActor } from '../voiceover/actor';
 import { hasClone, hasMyVoice, MY_VOICE, removeMyVoice, saveMyVoice } from '../voiceover/clone';
 import { elevenVoices } from '../voiceover/elevenlabs';
-import { hasModel } from '../voiceover/local';
+import { hasModel, hasNepali } from '../voiceover/local';
 import { Busy, JobRunner } from './jobs';
 
 const MUSIC = ['mp3', 'wav', 'm4a', 'ogg'];
@@ -120,6 +120,7 @@ const status = () => ({
   kokoro: hasModel('kokoro'),
   align: hasModel('align'),
   voices: narratorChoices().kokoro,
+  nepali: { installed: hasNepali(), voices: narratorChoices().nepali },
   lifelike: { installed: hasActor(), voices: narratorChoices().actors },
   myVoice: { ready: hasMyVoice() && hasClone(), installed: hasClone() },
   sample: fs.existsSync(root('templates/sample.json')),
@@ -210,6 +211,17 @@ export function createApp() {
         jobs.start('Installing voices', undefined, async (report) => {
           await installModels(report);
           return { message: 'Voices are installed.' };
+        }),
+      ),
+    ),
+  );
+  app.post(
+    '/api/setup/nepali',
+    wrap((_q, r) =>
+      r.json(
+        jobs.start('Installing the Nepali voices', undefined, async (report) => {
+          await installNepali(report);
+          return { message: 'The Nepali voices are installed. Choose Nepali under Language for a new video.' };
         }),
       ),
     ),
@@ -399,6 +411,7 @@ export function createApp() {
       topic: b.topic ?? '',
       url: optional(b.url),
       sourceFiles: ((q.files as Express.Multer.File[]) ?? []).map((f) => f.path),
+      language: optional(b.language),
       age: optional(b.age),
       audience: optional(b.audience),
       take: b.take ?? '',

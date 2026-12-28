@@ -1,3 +1,4 @@
+import { isNepali } from '../core/language';
 import { z } from 'zod';
 import { pool, type Report } from '../core/progress';
 import { Scene, SceneVisual, type ScriptDraft, type Settings } from '../core/schema';
@@ -21,6 +22,7 @@ const narration = (s: Words) =>
         (l.emotion !== 'neutral' ? ` (${l.emotion})` : ''),
     )
     .join(' ');
+const NEPALI = `This video is in Nepali. Every word the viewer sees (texts, labels, titles and items of diagrams, speech and signs) is in Nepali, in Devanagari script, short and natural. Digits are fine on screen. Cues that quote the narration are copied from it letter for letter, in Devanagari. "visual", ids and every fixed choice stay in English.\n\n`;
 const Batch = z.object({ scenes: z.array(SceneVisual).min(1) });
 const visualOnly = (s: Scene) => {
   const { lines, purpose, claims, ...v } = s;
@@ -56,7 +58,7 @@ export async function directScenes(
   report({ stage: 'scenes', message: `Directing ${todo.length} scene${todo.length === 1 ? '' : 's'}`, percent: 0 });
   const out = await pool(batches, 4, async (b) => {
     const ids = b.map((w) => w.id);
-    const prompt = `VIDEO: ${script.title}\nBig idea: ${script.bigIdea}\n\nFULL SCRIPT, for continuity\n${all}\n\n${
+    const prompt = `${isNepali(all) ? NEPALI : ''}VIDEO: ${script.title}\nBig idea: ${script.bigIdea}\n\nFULL SCRIPT, for continuity\n${all}\n\n${
       ids.some((id) => o.current?.[id])
         ? `CURRENT VERSION of the scenes to change\n${ids
             .filter((id) => o.current?.[id])
